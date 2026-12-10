@@ -1,0 +1,2 @@
+# La demo usa los mismos archivos del sitio, pero con demo/demo_config.js
+/demo/*  /:splat  200
