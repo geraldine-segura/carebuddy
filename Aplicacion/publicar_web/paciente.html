@@ -494,18 +494,18 @@ function textoIlustracion(tipo, direccion) {
     3: 'Aprieta con las dos manos y mantén',
     4: `Inclina a ${m} hacia ${dir} y mantén`,
     5: `Levanta a ${m} y muévelo suavemente`,
-    6: `Abraza a ${m} y luego inclínalo hacia ${dir}`,
-    7: `Abraza a ${m} y muévelo suavemente`,
+    6: `Aprieta a ${m} con las dos manos y luego inclínalo hacia ${dir}`,
+    7: `Aprieta a ${m} con las dos manos y muévelo suavemente`,
   })[Number(tipo)] || 'Sigue las indicaciones';
 }
 
 // Imagen del koala de CareBuddy para cada ejercicio (poses tomadas del GIF del proyecto) animada con CSS.
-const POSE_EJ = { 1:'apretar_derecha', 2:'apretar_izquierda', 3:'apretar_ambas', 4:'inclinar', 5:'mover', 6:'abrazar_inclinar', 7:'abrazar_llevar' };
+const POSE_EJ = { 1:'apretar_derecha', 2:'apretar_izquierda', 3:'apretar_ambas', 4:'inclinar', 5:'mover', 6:'inclinar', 7:'mover' };
 function ilustracionSVG(tipo, direccion, mini = false) {
   const t = Number(tipo);
   const movimiento = t <= 3 ? 'foto-apretar'
     : (t === 4 || t === 6) ? claseInclinacion(direccion)
-      : t === 5 ? 'foto-mueve' : t === 7 ? 'foto-caminar' : '';
+      : (t === 5 || t === 7) ? 'foto-mueve' : '';
   const flecha = (t === 4 || t === 6) && !mini
     ? `<span class="ilu-insignia" aria-hidden="true">${direccionFlecha(direccion)}</span>` : '';
   return `<div class="ilu ilu-foto${mini ? ' ilu-mini' : ''}">
@@ -1066,12 +1066,12 @@ const FRASES = {
     'Levántalo y muévelo de un lado a otro, sin prisa.',
   ],
   instr6: [
-    'Abraza a {m} con las dos manos. Mantén el abrazo y luego inclínalo hacia donde te indique {m}.',
-    'Sujeta a {m} con un abrazo firme y acompáñalo con una inclinación suave.',
+    'Aprieta a {m} con las dos manos por los costados. Sin soltarlo, inclínalo hacia donde te indique {m}.',
+    'Sujeta a {m} apretando firme con ambas manos y acompáñalo con una inclinación suave.',
   ],
   instr7: [
-    'Abraza a {m} con las dos manos y llévalo con movimientos suaves.',
-    'Mantén a {m} bien abrazado mientras lo mueves con cuidado.',
+    'Aprieta a {m} con las dos manos por los costados y muévelo suavemente.',
+    'Sin dejar de apretar con ambas manos, mueve a {m} con cuidado.',
   ],
   otraRep: [ 'Una vez más, igual que antes.', 'Vamos con la siguiente.', 'Otra más, tú puedes.', 'Repetimos una vez más.' ],
   ahora:   [ '¡Ahora!', 'Cuando quieras.', 'Dale, ahora.', 'Ahí vamos.' ],
@@ -1384,7 +1384,7 @@ function indicadorAbrazo(fL, fR, e) {
   const correcto = fL >= meta && fR >= meta;
   const estado = correcto ? 'ok' : 'no';
   const falta = fL < meta && fR < meta ? 'con las dos manos' : fL < meta ? 'con la mano izquierda' : 'con la mano derecha';
-  return `<div class="abrazo ${estado}"><span>${correcto ? '🤗 ¡Buen abrazo! Mantenlo así' : `Abrázalo un poco más fuerte ${falta}`}</span><small>Izquierda ${fL.toFixed(1)} N · Derecha ${fR.toFixed(1)} N · meta ${meta.toFixed(1)} N por lado</small></div>`;
+  return `<div class="abrazo ${estado}"><span>${correcto ? '¡Bien apretado con las dos manos! Mantenlo así' : `Aprieta un poco más fuerte ${falta}`}</span><small>Izquierda ${fL.toFixed(1)} N · Derecha ${fR.toFixed(1)} N · meta ${meta.toFixed(1)} N por lado</small></div>`;
 }
 
 function barraInclinacionGrados(grados, metaGrados, objetivo) {
@@ -2024,7 +2024,7 @@ for (const [id, clave] of [['#chk-voz', 'cb_voz'], ['#chk-sonido', 'cb_sonido']]
   $(id).addEventListener('change', () => localStorage.setItem(clave, $(id).checked ? '1' : '0'));
 }
 ponerCara('normal');
-['celebrar', ...Object.values(POSE_EJ)].forEach(n => { const img = new Image(); img.src = `${IMG_EJ}${n}.webp`; });
+['celebrar', ...new Set(Object.values(POSE_EJ))].forEach(n => { const img = new Image(); img.src = `${IMG_EJ}${n}.webp`; });
 window.addEventListener('online', () => { reintentarPendientes().catch(error => aviso(traducirError(error.message), true)); });
 iniciarAppLocal();
 
