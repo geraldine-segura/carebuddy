@@ -47,7 +47,6 @@
       <img class="marca-logo acceso-logo" src="images/Logo_CareBuddy.png" alt="CareBuddy">
       <h1>Mi sesión con CareBuddy</h1>
       <p>Practica los ejercicios de tu terapeuta y consulta tu avance semanal.</p>
-      <button type="button" class="sec" id="b-prueba-acceso">Probar sin el peluche</button>
     </div>
     <div class="acceso-formularios">
       <form id="f-login">
@@ -98,10 +97,8 @@
         </div>
         <button id="b-conectar">Conectar con tu peluche</button>
         <button id="b-iniciar" disabled hidden>Iniciar mi sesión</button>
-        <p id="pista-sesion" class="pista-sesion" aria-live="polite"></p>
         <label class="fila"><input type="checkbox" id="chk-voz" checked> Leer las instrucciones en voz alta</label>
         <label class="fila"><input type="checkbox" id="chk-sonido" checked> Sonidos de celebración</label>
-        <button type="button" class="sec" id="b-prueba-inicio">Probar sin el peluche</button>
       </div>
       <div class="panel">
         <h2>Mi semana</h2>
@@ -789,12 +786,6 @@ function renderProgreso() {
   $('#b-iniciar').disabled = !conectado || !planVigente || !objetivo || limitesAlcanzados;
   $('#b-conectar').hidden = conectado;
   $('#b-iniciar').hidden = !conectado;
-  const m = nombrePeluche();
-  $('#pista-sesion').textContent = !planVigente || !objetivo ? 'Cuando tu terapeuta te asigne un plan, podrás empezar.'
-    : !conectado ? `Paso 1: enciende a ${m} y toca "Conectar con ${m}". Paso 2: toca "Iniciar mi sesión".`
-      : limitesAlcanzados ? (hechas >= objetivo ? '¡Ya cumpliste tu meta de la semana! Descansa.' : 'Ya hiciste tu sesión de hoy. ¡Nos vemos mañana!')
-        : `${m} está listo. ¡Cuando quieras!`;
-  $('#pista-sesion').classList.toggle('lista', conectado && !limitesAlcanzados && planVigente && !!objetivo);
 }
 
 function renderHome() {
@@ -2009,8 +2000,6 @@ function abrirPrueba(origen) {
   mostrar('s-prueba');
 }
 
-$('#b-prueba-acceso').onclick = () => abrirPrueba('s-acceso');
-$('#b-prueba-inicio').onclick = () => abrirPrueba('s-inicio');
 $('#b-prueba-salir').onclick = () => {
   clearInterval(relojPrueba);
   mostrar(origenPrueba);
