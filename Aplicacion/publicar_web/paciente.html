@@ -97,8 +97,8 @@
           <span class="chip" id="c-bat">Batería: -</span>
         </div>
         <button id="b-conectar">Conectar con tu peluche</button>
-        <p id="duracion-previa" class="pequeno" aria-live="polite" hidden></p>
-        <button id="b-iniciar" disabled>Iniciar mi sesión</button>
+        <button id="b-iniciar" disabled hidden>Iniciar mi sesión</button>
+        <p id="pista-sesion" class="pista-sesion" aria-live="polite"></p>
         <label class="fila"><input type="checkbox" id="chk-voz" checked> Leer las instrucciones en voz alta</label>
         <label class="fila"><input type="checkbox" id="chk-sonido" checked> Sonidos de celebración</label>
         <button type="button" class="sec" id="b-prueba-inicio">Probar sin el peluche</button>
@@ -195,7 +195,9 @@ function traducirError(mensaje) {
   if (texto.includes('invalid login credentials')) return 'Correo o contraseña incorrectos.';
   if (texto.includes('email not confirmed')) return 'Debes confirmar tu correo antes de entrar.';
   if (texto.includes('password should be at least')) return 'La contraseña debe tener al menos 6 caracteres.';
-  if (texto.includes('duplicate key') && texto.includes('sesiones')) return 'Hoy ya realizaste tu sesión. Puedes hacer la siguiente otro día.';
+  if (texto.includes('duplicate key') && texto.includes('sesiones')) return miPaciente?.modo_prueba
+    ? 'Modo prueba: puedes repetir la sesión las veces que quieras, pero solo se guarda la primera de cada día.'
+    : 'Hoy ya realizaste tu sesión. Puedes hacer la siguiente otro día.';
   if (texto.includes('ya completaste las sesiones de esta semana')) return 'Ya completaste las sesiones de esta semana';
   if (texto.includes('el código no es válido')) return 'El código no es válido';
   if (texto.includes('ya fue usado')) return 'El código ya fue usado';
@@ -712,6 +714,22 @@ function renderSemana() {
   }
 }
 
+function nombreEjercicio(tipo) {
+  return (NOMBRE_EJ[tipo] || 'Ejercicio').replace('la mascota', nombrePeluche());
+}
+
+function detalleEjercicioPaciente(e) {
+  const t = Number(e.tipo);
+  const seg = Number(e.mantener_ms) > 0 ? Math.round(Number(e.mantener_ms) / 100) / 10 : 0;
+  const dir = ({ '0':'un lado', '1':'la izquierda', '2':'la derecha', '3':'adelante', '4':'atrás' })[direccionClave(e.direccion)];
+  if (t <= 3) return seg ? `Aprieta y mantén ${String(seg).replace('.', ',')} s` : 'Aprieta y mantén';
+  if (t === 4) return `Inclínalo hacia ${dir}`;
+  if (t === 5) return 'Levántalo y muévelo suave';
+  if (t === 6) return `Aprieta con las dos manos e inclínalo hacia ${dir}`;
+  if (t === 7) return 'Aprieta con las dos manos y muévelo';
+  return '';
+}
+
 function renderPlan() {
   const contenedor = $('#plan-detalle');
   contenedor.replaceChildren();
@@ -728,7 +746,7 @@ function renderPlan() {
   }
   planVigente = true;
   contenedor.append(crearCelda('h2', 'Mis ejercicios'));
-  contenedor.append(crearCelda('p', `${planActivo.sesiones_semana} sesiones por semana durante ${planActivo.semanas} semanas · unos ${planActivo.duracion_min} min cada una.`));
+  contenedor.append(crearCelda('p', `${planActivo.sesiones_semana} sesiones por semana durante ${planActivo.semanas} semanas.`));
   contenedor.lastChild.className = 'pequeno';
   const ejercicios = [...(planActivo.plan_ejercicios || [])].sort((a, b) => a.orden - b.orden);
   if (!ejercicios.length) {
@@ -738,20 +756,8 @@ function renderPlan() {
   const lista = document.createElement('ul');
   lista.className = 'lista-ejercicios';
   for (const ejercicio of ejercicios) {
-    const nombre = NOMBRE_EJ[ejercicio.tipo] || 'Ejercicio';
-    const unidad = UNIDAD_EJ[ejercicio.tipo] || '';
-    const meta = Number(ejercicio.meta) || 0;
-    const meta2 = Number(ejercicio.meta2) || 0;
-    let detalle = `meta ${meta || 'por defecto'} ${unidad}`;
-    if (Number(ejercicio.tipo) === 6) {
-      detalle = `abrazo ${meta || 2} N por lado, inclinación ${meta2 || 8}° ${direccionTexto(ejercicio.direccion)}`;
-    } else if (Number(ejercicio.tipo) === 7) {
-      detalle = `abrazo ${meta || 2} N por lado, movimiento ${meta2 || 0.08} g`;
-    } else if (Number(ejercicio.tipo) === 4) {
-      detalle += ` ${direccionTexto(ejercicio.direccion)}`;
-    } else if (Number(ejercicio.tipo) === 5) {
-      detalle = `movimiento ${meta || 'por defecto'} ${unidad}`;
-    }
+    const nombre = nombreEjercicio(ejercicio.tipo);
+    const detalle = detalleEjercicioPaciente(ejercicio);
     const item = document.createElement('li');
     const icono = document.createElement('span');
     icono.className = 'ej-icono';
@@ -779,7 +785,16 @@ function renderProgreso() {
   barraSemana.max = objetivo || 1;
   barraSemana.value = hechas;
   const limitesAlcanzados = !miPaciente?.modo_prueba && (sesionHoy || hechas >= objetivo);
-  $('#b-iniciar').disabled = !cmdChar || !handshakeReady || !planVigente || !objetivo || limitesAlcanzados;
+  const conectado = !!(cmdChar && handshakeReady);
+  $('#b-iniciar').disabled = !conectado || !planVigente || !objetivo || limitesAlcanzados;
+  $('#b-conectar').hidden = conectado;
+  $('#b-iniciar').hidden = !conectado;
+  const m = nombrePeluche();
+  $('#pista-sesion').textContent = !planVigente || !objetivo ? 'Cuando tu terapeuta te asigne un plan, podrás empezar.'
+    : !conectado ? `Paso 1: enciende a ${m} y toca "Conectar con ${m}". Paso 2: toca "Iniciar mi sesión".`
+      : limitesAlcanzados ? (hechas >= objetivo ? '¡Ya cumpliste tu meta de la semana! Descansa.' : 'Ya hiciste tu sesión de hoy. ¡Nos vemos mañana!')
+        : `${m} está listo. ¡Cuando quieras!`;
+  $('#pista-sesion').classList.toggle('lista', conectado && !limitesAlcanzados && planVigente && !!objetivo);
 }
 
 function renderHome() {
@@ -790,11 +805,6 @@ function renderHome() {
   $('#b-conectar').textContent = `Conectar con ${nombreMascota}`;
   if (!conexionBLE) estadoConexion(`${nombreMascota} sin conectar`);
   renderPlan();
-  const duracion = Number(planActivo?.duracion_min);
-  $('#duracion-previa').hidden = !planVigente || !Number.isFinite(duracion) || duracion <= 0;
-  $('#duracion-previa').textContent = Number.isFinite(duracion) && duracion > 0
-    ? `Tu sesión dura unos ${duracion} min.`
-    : '';
   renderProgreso();
 }
 
@@ -1598,7 +1608,7 @@ async function sesion() {
       ejActual = e;
       direccionObjetivo = String(e.direccion);
       liveActual = null;
-      $('#t-ej').textContent = NOMBRE_EJ[e.tipo] || `Ejercicio ${e.tipo}`;
+      $('#t-ej').textContent = nombreEjercicio(e.tipo);
       $('#t-paso').textContent = `Ejercicio ${i + 1} de ${ejercicios.length}`;
       pintarPuntos(ejercicios.length, i);
       pintarIlustracion($('#ilustracion'), e.tipo, e.direccion);
@@ -1752,7 +1762,7 @@ function mostrarResumen(resultados, contenedor = $('#resumen'), opciones = {}) {
     icono.innerHTML = ilustracionSVG(tipo, filas[0].direccion ?? 0, true);
     const textosEj = document.createElement('div');
     const ok = filas.filter(r => r.completado).length;
-    textosEj.append(crearCelda('b', NOMBRE_EJ[tipo] || 'Ejercicio'), crearEstrellas(filas.map(r => !!r.completado)), crearCelda('small', `${ok} de ${filas.length}`));
+    textosEj.append(crearCelda('b', nombreEjercicio(tipo)), crearEstrellas(filas.map(r => !!r.completado)), crearCelda('small', `${ok} de ${filas.length}`));
     item.append(icono, textosEj);
     lista.append(item);
   }

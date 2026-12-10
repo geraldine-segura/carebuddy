@@ -183,7 +183,7 @@
         <div><label for="plan-semanas">Número de semanas</label><input id="plan-semanas" type="number" min="1" step="1"></div>
         <div><label for="plan-sesiones">Sesiones por semana</label><input id="plan-sesiones" type="number" min="1" max="7" step="1"></div>
       </div>
-      <p id="duracion-estimada" class="muted" aria-live="polite">Duración aproximada por sesión: 1 min</p>
+      <p id="duracion-estimada" class="muted" hidden>Duración aproximada por sesión: 1 min</p>
       <div class="fila" style="margin-top:14px">
         <button type="button" class="sec" id="b-ejemplo">Usar plan de ejemplo</button>
         <label for="nuevo-tipo" style="margin:0">Agregar ejercicio</label>
@@ -214,7 +214,7 @@
         <div class="stat">
           <span>Sesiones registradas</span><strong id="total-sesiones">–</strong><span class="muted">En el período seleccionado</span>
           <span class="muted">Duración real promedio: <b id="duracion-promedio">–</b></span>
-          <span class="muted" id="duracion-estimada-dashboard">Estimación del plan: —</span>
+          <span class="muted" id="duracion-estimada-dashboard" hidden>Estimación del plan: —</span>
         </div>
         <div class="stat"><span>Sesiones incompletas</span><strong id="total-incompletas">–</strong><span class="muted">Revisar con el paciente</span></div>
       </div>

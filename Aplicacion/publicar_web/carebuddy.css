@@ -426,3 +426,23 @@ main.app-paciente { font-size:1.08rem; }
   .ilu-foto:not(.ilu-mini) { height:220px; }
   .ilu-foto:not(.ilu-mini) > img:first-child { max-height:185px; }
 }
+
+/* ===== Ajustes para celular y pasos claros (2026-12-10) ===== */
+main.app-paciente { padding-bottom:96px; }
+.pista-sesion { margin-top:10px; padding:10px 12px; border-radius:12px; background:var(--blanco); color:var(--texto); font-weight:600; font-size:.98rem; }
+.pista-sesion:empty { display:none; }
+.pista-sesion.lista { background:#DDF0E5; color:#2D6B4F; }
+.medalla.ganada { background:#FFF6DD; box-shadow:inset 0 0 0 2px #F2C94C; }
+.lista-ejercicios small { font-size:.9rem; color:var(--texto); opacity:.75; }
+@media (max-width:640px) {
+  main.app-paciente { padding:14px 12px 96px; }
+  .app-paciente section { padding:18px 14px; border-radius:18px; }
+  .app-paciente .panel { padding:16px 14px; }
+  .app-paciente .inicio-grid { gap:12px; margin-top:16px; }
+  .app-paciente h1 { font-size:1.9rem; }
+  .app-paciente .estado { margin-top:8px; }
+  .app-paciente .chip { font-size:.9rem; }
+  .app-paciente #plan-detalle + #b-recordatorios { width:100%; }
+  .app-paciente .lista-ejercicios li { padding:10px; }
+  .app-paciente .msg { margin:0 0 12px; }
+}
