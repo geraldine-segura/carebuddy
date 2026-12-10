@@ -382,3 +382,47 @@ main.app-paciente { font-size:1.08rem; }
   .medalla small { font-size:.64rem; }
 }
 #plan-detalle ul.lista-ejercicios,#resumen ul.lista-ejercicios,#prueba-live ul.lista-ejercicios { padding-left:0; }
+
+/* ===== Koala real (poses del GIF del proyecto) animado con CSS ===== */
+.ilustracion { position:relative; }
+.ilu-foto { position:relative; display:flex; align-items:center; justify-content:center; width:100%; max-width:300px; height:260px; margin:0 auto; }
+.ilu-foto > img:first-child { display:block; max-width:86%; max-height:220px; width:auto; height:auto; object-fit:contain; transform-origin:50% 92%; }
+.ilu-foto.ilu-mini { width:66px; max-width:66px; height:56px; }
+.ilu-foto.ilu-mini > img:first-child { max-height:56px; max-width:100%; }
+.ej-icono { width:76px; height:64px; overflow:hidden; }
+.ilu-foto .ilu-insignia { position:absolute; bottom:4px; right:0; display:grid; place-items:center; width:46px; height:46px; border-radius:50%; background:var(--principal); color:var(--blanco); font-size:1.6rem; font-weight:800; box-shadow:0 3px 10px rgb(36 48 58 / 20%); }
+.ilu-celebracion { position:absolute; inset:0; margin:auto; max-width:100%; max-height:100%; object-fit:contain; opacity:0; pointer-events:none; transform:scale(.7); transition:opacity .2s, transform .25s; }
+.celebrando .ilu-celebracion { opacity:1; transform:scale(1); }
+.celebrando .ilu-foto > img:first-child,.celebrando .ilu-insignia { opacity:0; transition:opacity .15s; }
+.burbuja-avatar { width:76px; height:52px; display:grid; place-items:center; }
+.burbuja-avatar img,.koala-cara { display:block; width:100%; height:auto; }
+.resumen-koala { width:130px; height:auto; }
+.resumen-koala img { display:block; width:100%; height:auto; }
+@media (prefers-reduced-motion:no-preference) {
+  .ilu-foto:not(.ilu-mini) .foto-apretar { animation:foto-apretar 1.5s ease-in-out infinite; }
+  .ilu-foto:not(.ilu-mini) .foto-inclina-izq { animation:foto-inclina-izq 3.2s ease-in-out infinite; }
+  .ilu-foto:not(.ilu-mini) .foto-inclina-der { animation:foto-inclina-der 3.2s ease-in-out infinite; }
+  .ilu-foto:not(.ilu-mini) .foto-inclina-lados { animation:foto-inclina-lados 4s ease-in-out infinite; }
+  .ilu-foto:not(.ilu-mini) .foto-inclina-adelante { animation:foto-adelante 3.2s ease-in-out infinite; }
+  .ilu-foto:not(.ilu-mini) .foto-inclina-atras { animation:foto-atras 3.2s ease-in-out infinite; }
+  .ilu-foto:not(.ilu-mini) .suave { animation-duration:3.8s; }
+  .ilu-foto:not(.ilu-mini) .foto-mueve { animation:foto-mueve 2.6s ease-in-out infinite; }
+  .ilu-foto:not(.ilu-mini) .foto-caminar { animation:foto-caminar 1.2s ease-in-out infinite; }
+  .ilu-foto .ilu-insignia { animation:ilu-latido 1.6s ease-in-out infinite; }
+  .celebrando .ilu-celebracion { animation:foto-salto .7s ease-out 2; }
+  .koala-cara.feliz { animation:salto .9s ease-out; }
+  .resumen-koala img { animation:foto-salto .8s ease-out 3; }
+}
+@keyframes foto-apretar { 0%,100% { transform:scale(1,1); } 45%,60% { transform:scale(.95,1.03); } }
+@keyframes foto-inclina-izq { 0%,12%,100% { transform:rotate(0); } 40%,75% { transform:rotate(-12deg); } }
+@keyframes foto-inclina-der { 0%,12%,100% { transform:rotate(0); } 40%,75% { transform:rotate(12deg); } }
+@keyframes foto-inclina-lados { 0%,100% { transform:rotate(0); } 25% { transform:rotate(-11deg); } 50% { transform:rotate(0); } 75% { transform:rotate(11deg); } }
+@keyframes foto-adelante { 0%,12%,100% { transform:translateY(0) scale(1); } 40%,75% { transform:translateY(6px) scale(.95,.9); } }
+@keyframes foto-atras { 0%,12%,100% { transform:translateY(0) scale(1); } 40%,75% { transform:translateY(-4px) scale(1.03,1.06); } }
+@keyframes foto-mueve { 0%,100% { transform:translate(0,0); } 25% { transform:translate(-16px,-10px); } 50% { transform:translate(0,-16px); } 75% { transform:translate(16px,-10px); } }
+@keyframes foto-caminar { 0%,100% { transform:translate(0,0) rotate(0); } 25% { transform:translate(-3px,-7px) rotate(-2deg); } 50% { transform:translate(0,0) rotate(0); } 75% { transform:translate(3px,-7px) rotate(2deg); } }
+@keyframes foto-salto { 0%,100% { transform:translateY(0) scale(1); } 35% { transform:translateY(-14px) scale(1.04); } 65% { transform:translateY(0) scale(.98,1.02); } }
+@media (max-width:640px) {
+  .ilu-foto:not(.ilu-mini) { height:220px; }
+  .ilu-foto:not(.ilu-mini) > img:first-child { max-height:185px; }
+}
