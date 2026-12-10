@@ -1,0 +1,1680 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="images/pestana_pag_web.png">
+<link rel="apple-touch-icon" href="images/logo_app.png">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2E5E7E">
+<title>CareBuddy</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="koala_config.js"></script>
+<script src="demo_config.js"></script>
+<script>if (typeof DEMO !== 'undefined' && DEMO && Array.isArray(DEMO.cuentas) && DEMO.cuentas.length) document.documentElement.classList.add('demo-pendiente');</script>
+<link rel="stylesheet" href="carebuddy.css">
+</head>
+<body>
+<main>
+  <header class="cabecera">
+    <div class="marca"><img class="marca-logo" src="images/Logo_CareBuddy.png" alt="CareBuddy"></div>
+    <div class="cabecera-acciones">
+      <div class="demo-selector" id="demo-selector" hidden>
+        <span class="demo-etiqueta"><span class="demo-etiqueta-completa">Modo demostración</span><span class="demo-etiqueta-corta" aria-hidden="true">Demo</span></span>
+        <div class="demo-perfil">
+          <button type="button" class="demo-perfil-boton" id="demo-perfil-boton" aria-haspopup="menu" aria-expanded="false" aria-controls="demo-perfil-menu">
+            <span class="demo-avatar demo-avatar-boton" id="demo-avatar-activo" aria-hidden="true"></span>
+            <span class="demo-perfil-titulo" id="demo-titulo-activo"></span>
+            <svg class="demo-chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7.5 5 5 5-5"></path></svg>
+            <span class="demo-spinner" id="demo-spinner" aria-hidden="true" hidden></span>
+          </button>
+          <div class="demo-perfil-menu" id="demo-perfil-menu" role="menu" aria-labelledby="demo-perfil-boton" hidden>
+            <div class="demo-menu-cabecera" role="presentation">Cambiar perfil</div>
+            <div class="demo-opciones" id="demo-opciones" role="group" aria-label="Perfiles disponibles"></div>
+            <div class="demo-menu-pie" role="presentation">Perfiles de prueba para la presentación.</div>
+          </div>
+        </div>
+        <select id="demo-cuenta" aria-hidden="true" tabindex="-1" hidden></select>
+      </div>
+      <button type="button" class="sec" id="b-salir" hidden>Cerrar sesión</button>
+    </div>
+  </header>
+  <div id="demo-cargando" class="demo-cargando" role="status" aria-live="polite" hidden>Cargando…</div>
+  <div id="msg" class="msg" role="status" aria-live="polite" hidden></div>
+
+  <section id="s-acceso" tabindex="-1" hidden>
+    <div class="acceso-intro">
+      <img class="marca-logo acceso-logo" src="images/Logo_CareBuddy.png" alt="CareBuddy">
+      <h1>Mi sesión con CareBuddy</h1>
+      <p>Practica los ejercicios de tu terapeuta y consulta tu avance semanal.</p>
+      <button type="button" class="sec" id="b-prueba-acceso">Probar sin el peluche</button>
+    </div>
+    <div class="acceso-formularios">
+      <form id="f-login">
+        <h2>Iniciar sesión</h2>
+        <label for="email">Correo</label><input id="email" type="email" autocomplete="email">
+        <label for="pass">Contraseña</label><input id="pass" type="password" autocomplete="current-password">
+        <button type="button" id="b-login">Entrar</button>
+        <p>¿Primera vez? <a href="#" id="ir-registro">Crear cuenta de paciente</a></p>
+      </form>
+      <form id="f-registro" hidden>
+        <h2>Crear cuenta de paciente</h2>
+        <label for="r-nombre">Tu nombre</label><input id="r-nombre" type="text" autocomplete="name">
+        <label for="r-email">Correo</label><input id="r-email" type="email" autocomplete="email">
+        <label for="r-pass">Contraseña (mínimo 6 caracteres)</label><input id="r-pass" type="password" autocomplete="new-password">
+        <button type="button" id="b-registro">Crear cuenta</button>
+        <p>¿Ya tienes cuenta? <a href="#" id="ir-login">Iniciar sesión</a></p>
+      </form>
+    </div>
+  </section>
+
+  <section id="s-vincular" tabindex="-1" hidden>
+    <h2>Vincular con tu terapeuta</h2>
+    <p>Escribe el código que te dio tu terapeuta.</p>
+    <label for="codigo">Código</label><input id="codigo" type="text" maxlength="6" autocomplete="one-time-code">
+    <button id="b-vincular">Vincular mi cuenta</button>
+  </section>
+
+  <section id="s-primera" tabindex="-1" hidden>
+    <h2>¿Qué nombre le quieres dar a tu peluche?</h2>
+    <p id="primera-saludo"></p>
+    <label for="mascota-nombre">Nombre de tu peluche</label>
+    <input id="mascota-nombre" type="text" value="Coco" maxlength="60">
+    <p class="pequeno">Puedes dejar “Coco” o escribir otro nombre.</p>
+    <button id="b-guardar-mascota">Guardar nombre</button>
+    <button type="button" class="sec" id="b-cancelar-mascota" hidden>Volver sin cambiar</button>
+  </section>
+
+  <section id="s-inicio" tabindex="-1" hidden>
+    <h1 id="saludo-home">Hola</h1>
+    <p id="etiqueta-modo-prueba" class="pequeno" hidden>Modo prueba: sesiones ilimitadas</p>
+    <p><a href="#" id="b-cambiar-mascota">Cambiar el nombre de mi peluche</a></p>
+    <div class="inicio-grid">
+      <div class="panel panel-sesion">
+        <h2>Mi sesión</h2>
+        <div class="estado" role="status">
+          <span class="chip" id="c-con">Tu peluche sin conectar</span>
+          <span class="chip" id="c-bat">Batería: -</span>
+        </div>
+        <button id="b-conectar">Conectar con tu peluche</button>
+        <p id="duracion-previa" class="pequeno" aria-live="polite" hidden></p>
+        <button id="b-iniciar" disabled>Iniciar mi sesión</button>
+        <label class="fila"><input type="checkbox" id="chk-voz" checked> Leer las instrucciones en voz alta</label>
+        <button type="button" class="sec" id="b-prueba-inicio">Probar sin el peluche</button>
+      </div>
+      <div class="panel">
+        <div id="plan-detalle"></div>
+        <p id="progreso"></p>
+        <progress id="progreso-semana" aria-label="Progreso semanal" max="1" value="0" hidden></progress>
+        <button class="sec" id="b-recordatorios">Mis recordatorios</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="s-recordatorios" tabindex="-1" hidden>
+    <h2>Mis recordatorios</h2>
+    <p id="r-instruccion"></p>
+    <div id="r-dias"></div>
+    <p class="pequeno">Los días y las horas son solo para las notificaciones de esta app. Puedes hacer tu sesión cualquier día y a cualquier hora, máximo 1 por día y sin superar las sesiones de la semana.</p>
+    <button id="b-guardar-recordatorios">Guardar recordatorios</button>
+    <button class="sec" id="b-volver-recordatorios">Volver</button>
+  </section>
+
+  <section id="s-sesion" tabindex="-1" hidden>
+    <h2 id="t-ej">Preparando…</h2>
+    <p class="pequeno" id="t-rep"></p>
+    <div class="burbuja"><div class="texto" id="asist">…</div></div>
+    <div id="live"></div>
+    <button class="sec" id="b-terminar">Terminar sesión</button>
+  </section>
+
+  <section id="s-prueba" tabindex="-1" hidden>
+    <h2>Prueba sin el peluche</h2>
+    <p class="pequeno">Las lecturas son simuladas. Esta prueba no se guarda ni cuenta para tu progreso.</p>
+    <div class="prueba-cuerpo">
+      <h3 id="prueba-ej"></h3>
+      <p id="prueba-guia" role="status"></p>
+      <div id="prueba-live"></div>
+    </div>
+    <button type="button" id="b-prueba-paso"></button>
+    <button type="button" class="sec" id="b-prueba-salir">Salir de la prueba</button>
+  </section>
+
+  <section id="s-fin" tabindex="-1" hidden>
+    <h1>Resumen de hoy</h1>
+    <div id="resumen"></div>
+    <button id="b-volver">Volver al inicio</button>
+  </section>
+
+  <details class="diagnostico">
+    <summary>Diagnóstico de conexión</summary>
+    <pre id="log"></pre>
+  </details>
+</main>
+<script>
+(() => {
+const $ = s => document.querySelector(s);
+const DIAS = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+const MODO_DEMO = typeof DEMO !== 'undefined' && DEMO && Array.isArray(DEMO.cuentas) && DEMO.cuentas.length > 0;
+let usuario = null;
+let perfil = null;
+let miPaciente = null;
+let planActivo = null;
+let planVigente = false;
+let horario = Array(7).fill(-1);
+let sesionesSemana = [];
+let sesionHoy = false;
+
+function aviso(texto, error = false) {
+  const nodo = $('#msg');
+  nodo.textContent = texto;
+  nodo.classList.toggle('err', error);
+  nodo.hidden = !texto;
+}
+
+function traducirError(mensaje) {
+  const texto = String(mensaje || '').toLowerCase();
+  if (texto.includes('email rate limit exceeded')) return 'Se enviaron demasiados correos. Espera unos minutos e inténtalo de nuevo.';
+  if (texto.includes('is invalid')) return 'El correo no es válido. Revisa que esté bien escrito.';
+  if (texto.includes('user already registered')) return 'Ya existe una cuenta con ese correo. Inicia sesión.';
+  if (texto.includes('invalid login credentials')) return 'Correo o contraseña incorrectos.';
+  if (texto.includes('email not confirmed')) return 'Debes confirmar tu correo antes de entrar.';
+  if (texto.includes('password should be at least')) return 'La contraseña debe tener al menos 6 caracteres.';
+  if (texto.includes('duplicate key') && texto.includes('sesiones')) return 'Hoy ya realizaste tu sesión. Puedes hacer la siguiente otro día.';
+  if (texto.includes('ya completaste las sesiones de esta semana')) return 'Ya completaste las sesiones de esta semana';
+  if (texto.includes('el código no es válido')) return 'El código no es válido';
+  if (texto.includes('ya fue usado')) return 'El código ya fue usado';
+  if (texto.includes('tu cuenta ya está vinculada')) return 'Tu cuenta ya está vinculada';
+  if (texto.includes('failed to fetch') || texto.includes('networkerror')) return 'No hay conexión. Revisa tu internet.';
+  console.error(mensaje);
+  return 'Ocurrió un problema. Inténtalo de nuevo.';
+}
+
+function mostrar(id) {
+  document.querySelectorAll('main > section').forEach(s => { s.hidden = s.id !== id; });
+  $('#b-salir').hidden = MODO_DEMO || id === 's-acceso' || id === 's-prueba';
+  $('#demo-selector').hidden = !MODO_DEMO || id === 's-acceso';
+  $('#' + id).focus();
+}
+
+function cuentaDemoPorId(id) {
+  return MODO_DEMO ? DEMO.cuentas.find(cuenta => cuenta.id === id) || null : null;
+}
+
+function cuentaDemoInicial() {
+  return cuentaDemoPorId(localStorage.getItem('demo_cuenta'))
+    || cuentaDemoPorId(DEMO.inicial)
+    || DEMO.cuentas[0];
+}
+
+function iconoPerfilDemo(rol) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.8');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  const trazos = rol === 'terapeuta'
+    ? ['M9 4.5H6.5A1.5 1.5 0 0 0 5 6v13a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19V6a1.5 1.5 0 0 0-1.5-1.5H15', 'M9 4.5a3 3 0 0 1 6 0v1H9z', 'M9 11h6', 'M9 15h6']
+    : ['M8 11V6a1.5 1.5 0 0 1 3 0v4', 'M11 10V4.8a1.5 1.5 0 0 1 3 0V10', 'M14 10V6.5a1.5 1.5 0 0 1 3 0V12', 'M17 11v-1a1.5 1.5 0 0 1 3 0v4.5a5 5 0 0 1-5 5h-3.2a5 5 0 0 1-4.3-2.5l-2-3.4a1.5 1.5 0 0 1 2.5-1.6L8 14'];
+  trazos.forEach(d => {
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', d);
+    svg.append(path);
+  });
+  return svg;
+}
+
+function actualizarPerfilVisible(cuenta) {
+  const avatar = $('#demo-avatar-activo');
+  avatar.replaceChildren(iconoPerfilDemo(cuenta.rol));
+  $('#demo-titulo-activo').textContent = cuenta.etiqueta;
+  const opciones = $('#demo-opciones');
+  opciones.replaceChildren(...DEMO.cuentas.map(item => {
+    const boton = document.createElement('button');
+    const activo = item.id === cuenta.id;
+    boton.type = 'button';
+    boton.className = 'demo-opcion';
+    boton.setAttribute('role', 'menuitemradio');
+    boton.setAttribute('aria-checked', String(activo));
+    boton.tabIndex = 0;
+    const icono = document.createElement('span');
+    icono.className = `demo-avatar demo-avatar-opcion${activo ? ' activo' : ''}`;
+    icono.setAttribute('aria-hidden', 'true');
+    icono.append(iconoPerfilDemo(item.rol));
+    const textos = document.createElement('span');
+    textos.className = 'demo-opcion-textos';
+    const titulo = document.createElement('span');
+    titulo.className = 'demo-opcion-titulo';
+    titulo.textContent = item.etiqueta;
+    const detalle = document.createElement('span');
+    detalle.className = 'demo-opcion-detalle';
+    detalle.textContent = item.detalle || '';
+    textos.append(titulo, detalle);
+    const punto = document.createElement('span');
+    punto.className = 'demo-opcion-punto';
+    punto.setAttribute('aria-hidden', 'true');
+    boton.append(icono, textos, punto);
+    boton.onclick = () => seleccionarPerfilDemo(item.id);
+    return boton;
+  }));
+}
+
+function actualizarSelectorDemo() {
+  if (!MODO_DEMO || !usuario?.email) return;
+  const cuenta = DEMO.cuentas.find(item => item.email.toLowerCase() === usuario.email.toLowerCase());
+  if (!cuenta) return;
+  cuentaDemoActualId = cuenta.id;
+  localStorage.setItem('demo_cuenta', cuenta.id);
+  const selector = $('#demo-cuenta');
+  selector.replaceChildren(...DEMO.cuentas.map(item => {
+    const opcion = crearCelda('option', item.etiqueta);
+    opcion.value = item.id;
+    return opcion;
+  }));
+  selector.value = cuenta.id;
+  actualizarPerfilVisible(cuenta);
+  $('#demo-selector').hidden = false;
+}
+
+function cerrarMenuPerfilDemo(devolverFoco = false) {
+  $('#demo-perfil-menu').hidden = true;
+  $('#demo-perfil-boton').setAttribute('aria-expanded', 'false');
+  if (devolverFoco) $('#demo-perfil-boton').focus();
+}
+
+function abrirMenuPerfilDemo() {
+  const menu = $('#demo-perfil-menu');
+  if ($('#demo-perfil-boton').disabled) return;
+  const boton = $('#demo-perfil-boton').getBoundingClientRect();
+  menu.style.setProperty('--demo-menu-top', `${Math.max(12, Math.min(boton.bottom + 8, window.innerHeight - 100))}px`);
+  menu.hidden = false;
+  $('#demo-perfil-boton').setAttribute('aria-expanded', 'true');
+  const activo = menu.querySelector('[aria-checked="true"]');
+  if (activo) activo.focus();
+}
+
+function seleccionarPerfilDemo(id) {
+  const selector = $('#demo-cuenta');
+  selector.value = id;
+  cerrarMenuPerfilDemo(true);
+  selector.dispatchEvent(new Event('change'));
+}
+
+$('#demo-perfil-boton').onclick = () => {
+  if ($('#demo-perfil-menu').hidden) abrirMenuPerfilDemo();
+  else cerrarMenuPerfilDemo();
+};
+
+$('#demo-perfil-boton').onkeydown = event => {
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    abrirMenuPerfilDemo();
+  }
+};
+
+$('#demo-perfil-menu').onkeydown = event => {
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    cerrarMenuPerfilDemo(true);
+    return;
+  }
+  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' && event.key !== 'Home' && event.key !== 'End') return;
+  event.preventDefault();
+  const opciones = Array.from($('#demo-opciones').querySelectorAll('[role="menuitemradio"]'));
+  const indice = opciones.indexOf(document.activeElement);
+  const siguiente = event.key === 'Home' ? 0
+    : event.key === 'End' ? opciones.length - 1
+      : (indice + (event.key === 'ArrowDown' ? 1 : -1) + opciones.length) % opciones.length;
+  if (opciones[siguiente]) opciones[siguiente].focus();
+};
+
+document.addEventListener('pointerdown', event => {
+  if (!$('#demo-selector').contains(event.target)) cerrarMenuPerfilDemo();
+});
+
+$('#demo-selector').addEventListener('focusout', event => {
+  if (!$('#demo-selector').contains(event.relatedTarget)) cerrarMenuPerfilDemo();
+});
+
+async function cambiarCuentaDemo() {
+  const selector = $('#demo-cuenta');
+  const cuenta = cuentaDemoPorId(selector.value);
+  if (!cuenta || cuenta.id === cuentaDemoActualId) return;
+  const cuentaAnteriorId = cuentaDemoActualId;
+  if (sesionActiva && !window.confirm(`Hay una sesión del peluche en curso. ¿Quieres terminarla y cambiar a ${cuenta.etiqueta}?`)) {
+    selector.value = cuentaAnteriorId;
+    return;
+  }
+  selector.disabled = true;
+  $('#demo-perfil-boton').disabled = true;
+  $('#demo-perfil-boton').setAttribute('aria-busy', 'true');
+  $('#demo-spinner').hidden = false;
+  let sesionCerrada = false;
+  try {
+    if (sesionActiva) {
+      abortar = 'usuario';
+      if ('speechSynthesis' in window) speechSynthesis.cancel();
+      cancelarEsperas(new Error('usuario'));
+      if (sesionEnCurso) await sesionEnCurso;
+    }
+    if (conexionBLE) limpiarConexion(conexionBLE);
+    const salida = await sb.auth.signOut();
+    if (salida.error) throw salida.error;
+    sesionCerrada = true;
+    usuario = null; perfil = null; miPaciente = null; planActivo = null;
+    planVigente = false; sesionesSemana = []; sesionHoy = false; horario = Array(7).fill(-1);
+    localStorage.setItem('demo_cuenta', cuenta.id);
+    const entrada = await sb.auth.signInWithPassword({ email: cuenta.email, password: cuenta.password });
+    if (entrada.error) throw entrada.error;
+    aviso('');
+    await cargarAplicacion();
+    actualizarSelectorDemo();
+  } catch (error) {
+    aviso(traducirError(error.message), true);
+    if (sesionCerrada) {
+      document.documentElement.classList.remove('demo-pendiente');
+      $('#demo-cargando').hidden = true;
+      mostrar('s-acceso');
+    } else {
+      selector.value = cuentaAnteriorId;
+    }
+  } finally {
+    selector.disabled = false;
+    $('#demo-perfil-boton').disabled = false;
+    $('#demo-perfil-boton').setAttribute('aria-busy', 'false');
+    $('#demo-spinner').hidden = true;
+  }
+}
+
+function fechaLocal(fecha) {
+  const y = fecha.getFullYear();
+  const m = String(fecha.getMonth() + 1).padStart(2, '0');
+  const d = String(fecha.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function rangoSemana() {
+  const ahora = new Date();
+  const inicio = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate());
+  inicio.setDate(inicio.getDate() - ((inicio.getDay() + 6) % 7));
+  const fin = new Date(inicio);
+  fin.setDate(fin.getDate() + 6);
+  return { inicio: fechaLocal(inicio), fin: fechaLocal(fin) };
+}
+
+function fechaPlanTerminado(plan) {
+  if (!plan || !plan.fecha_inicio || !plan.semanas) return false;
+  const inicio = new Date(`${plan.fecha_inicio}T00:00:00`);
+  if (Number.isNaN(inicio.getTime())) return false;
+  inicio.setDate(inicio.getDate() + Number(plan.semanas) * 7);
+  const hoy = new Date();
+  hoy.setHours(0, 0, 0, 0);
+  return hoy >= inicio;
+}
+
+function minutosHora(valor) {
+  if (!Number.isFinite(Number(valor)) || Number(valor) < 0) return '';
+  const horas = Math.floor(Number(valor) / 60);
+  const minutos = Number(valor) % 60;
+  return `${String(horas).padStart(2, '0')}:${String(minutos).padStart(2, '0')}`;
+}
+
+function crearCelda(tag, texto) {
+  const nodo = document.createElement(tag);
+  nodo.textContent = texto;
+  return nodo;
+}
+
+function direccionClave(valor) {
+  const normalizada = String(valor ?? '').trim().toUpperCase();
+  const aliases = {
+    IZQ:'1', IZQUIERDA:'1', LEFT:'1',
+    DER:'2', DERECHA:'2', RIGHT:'2',
+    ADELANTE:'3', DELANTE:'3', FRONT:'3', FORWARD:'3',
+    ATRAS:'4', ATRÁS:'4', BACK:'4', BACKWARD:'4',
+    CUALQUIERA:'0', ANY:'0',
+  };
+  return aliases[normalizada] || (/^[0-4]$/.test(normalizada) ? normalizada : '0');
+}
+
+function direccionTexto(valor) {
+  return ({ '0':'cualquiera', '1':'izquierda', '2':'derecha', '3':'adelante', '4':'atrás' })[direccionClave(valor)];
+}
+
+function direccionFlecha(valor) {
+  return ({ '0':'↕', '1':'←', '2':'→', '3':'↑', '4':'↓' })[direccionClave(valor)];
+}
+
+function renderPlan() {
+  const contenedor = $('#plan-detalle');
+  contenedor.replaceChildren();
+  if (!planActivo) {
+    contenedor.append(crearCelda('p', 'Tu terapeuta todavía no te asignó un plan.'));
+    planVigente = false;
+    return;
+  }
+  actualizarSelectorDemo();
+  if (fechaPlanTerminado(planActivo)) {
+    contenedor.append(crearCelda('p', 'Tu plan ya terminó. Consulta con tu terapeuta para recibir uno nuevo.'));
+    planVigente = false;
+    return;
+  }
+  planVigente = true;
+  contenedor.append(crearCelda('h2', 'Tu plan'));
+  contenedor.append(crearCelda('p', `${planActivo.sesiones_semana} sesiones por semana durante ${planActivo.semanas} semanas.`));
+  contenedor.append(crearCelda('p', `Tu sesión dura unos ${planActivo.duracion_min} min.`));
+  const ejercicios = [...(planActivo.plan_ejercicios || [])].sort((a, b) => a.orden - b.orden);
+  if (!ejercicios.length) {
+    contenedor.append(crearCelda('p', 'Tu plan todavía no tiene ejercicios.'));
+    return;
+  }
+  const lista = document.createElement('ul');
+  for (const ejercicio of ejercicios) {
+    const nombre = NOMBRE_EJ[ejercicio.tipo] || 'Ejercicio';
+    const unidad = UNIDAD_EJ[ejercicio.tipo] || '';
+    const meta = Number(ejercicio.meta) || 0;
+    const meta2 = Number(ejercicio.meta2) || 0;
+    let detalle = `meta ${meta || 'por defecto'} ${unidad}`;
+    if (Number(ejercicio.tipo) === 6) {
+      detalle = `abrazo ${meta || 2} N por lado, inclinación ${meta2 || 8}° ${direccionTexto(ejercicio.direccion)}`;
+    } else if (Number(ejercicio.tipo) === 7) {
+      detalle = `abrazo ${meta || 2} N por lado, movimiento ${meta2 || 0.08} g`;
+    } else if (Number(ejercicio.tipo) === 4) {
+      detalle += ` ${direccionTexto(ejercicio.direccion)}`;
+    } else if (Number(ejercicio.tipo) === 5) {
+      detalle = `movimiento ${meta || 'por defecto'} ${unidad}`;
+    }
+    lista.append(crearCelda('li', `${nombre}: ${detalle}, ${ejercicio.repeticiones} repetición(es).`));
+  }
+  contenedor.append(lista);
+}
+
+function renderProgreso() {
+  const objetivo = Number(planActivo?.sesiones_semana || 0);
+  const hechas = sesionesSemana.length;
+  $('#progreso').textContent = objetivo
+    ? `Progreso de esta semana: ${hechas} de ${objetivo} sesiones. ${sesionHoy ? 'Ya hiciste la sesión de hoy.' : 'Todavía no hiciste la sesión de hoy.'}`
+    : 'Tu progreso aparecerá cuando tengas un plan activo.';
+  const barraSemana = $('#progreso-semana');
+  barraSemana.hidden = !objetivo;
+  barraSemana.max = objetivo || 1;
+  barraSemana.value = hechas;
+  const limitesAlcanzados = !miPaciente?.modo_prueba && (sesionHoy || hechas >= objetivo);
+  $('#b-iniciar').disabled = !cmdChar || !handshakeReady || !planVigente || !objetivo || limitesAlcanzados;
+}
+
+function renderHome() {
+  const nombrePaciente = perfil?.nombre || miPaciente?.nombre || 'Paciente';
+  const nombreMascota = nombrePeluche();
+  $('#saludo-home').textContent = 'Hola, ' + nombrePaciente;
+  $('#etiqueta-modo-prueba').hidden = !miPaciente?.modo_prueba;
+  $('#b-conectar').textContent = `Conectar con ${nombreMascota}`;
+  if (!conexionBLE) estadoConexion(`${nombreMascota} sin conectar`);
+  renderPlan();
+  const duracion = Number(planActivo?.duracion_min);
+  $('#duracion-previa').hidden = !planVigente || !Number.isFinite(duracion) || duracion <= 0;
+  $('#duracion-previa').textContent = Number.isFinite(duracion) && duracion > 0
+    ? `Tu sesión dura unos ${duracion} min.`
+    : '';
+  renderProgreso();
+}
+
+function nombrePeluche() {
+  return miPaciente?.mascota?.trim() || 'tu peluche';
+}
+
+async function cargarPaciente() {
+  const { data, error } = await sb.from('pacientes')
+    .select('id, terapeuta_id, usuario_id, nombre, codigo, mascota, mascota_elegida, modo_prueba, horario, planes(id, paciente_id, fecha_inicio, semanas, sesiones_semana, duracion_min, activo, plan_ejercicios(plan_id, orden, tipo, meta, mantener_ms, tiempo_ms, repeticiones, direccion, meta2))')
+    .eq('usuario_id', usuario.id).maybeSingle();
+  if (error) { aviso(traducirError(error.message), true); return; }
+  if (!data) { mostrar('s-vincular'); return; }
+  miPaciente = data;
+  horario = Array.isArray(data.horario) && data.horario.length === 7
+    ? data.horario.map(x => Number.isFinite(Number(x)) ? Number(x) : -1)
+    : Array(7).fill(-1);
+  const planes = Array.isArray(data.planes) ? data.planes : data.planes ? [data.planes] : [];
+  planActivo = planes.find(p => p.activo) || null;
+  if (!data.mascota_elegida) {
+    $('#primera-saludo').textContent = `Hola, ${perfil.nombre}. Elige un nombre para tu peluche.`;
+    $('#mascota-nombre').value = data.mascota?.trim() || 'Coco';
+    $('#b-cancelar-mascota').hidden = true;
+    mostrar('s-primera');
+    return;
+  }
+  await cargarProgreso();
+  renderHome();
+  mostrar('s-inicio');
+  await reintentarPendientes();
+}
+
+async function cargarProgreso() {
+  const { inicio, fin } = rangoSemana();
+  const { data, error } = await sb.from('sesiones').select('id, fecha, completa')
+    .eq('paciente_id', miPaciente.id).gte('fecha', inicio).lte('fecha', fin).order('fecha');
+  if (error) throw error;
+  sesionesSemana = data || [];
+  sesionHoy = sesionesSemana.some(s => s.fecha === hoyLocal());
+}
+
+async function cargarAplicacion() {
+  const sesion = await sb.auth.getSession();
+  if (sesion.error) {
+    if (MODO_DEMO) throw sesion.error;
+    aviso(traducirError(sesion.error.message), true); mostrar('s-acceso'); return;
+  }
+  if (!sesion.data.session) {
+    if (MODO_DEMO) throw new Error('No se pudo iniciar la sesión demo.');
+    mostrar('s-acceso'); return;
+  }
+  usuario = sesion.data.session.user;
+  const r = await sb.from('perfiles').select('id, rol, nombre').eq('id', usuario.id).single();
+  if (r.error) {
+    if (MODO_DEMO) throw r.error;
+    aviso(traducirError(r.error.message), true); mostrar('s-acceso'); return;
+  }
+  perfil = r.data;
+  if (perfil.rol !== 'paciente') {
+    if (MODO_DEMO && perfil.rol === 'terapeuta') {
+      window.location.replace('terapeuta.html');
+      return;
+    }
+    if (MODO_DEMO) throw new Error('La cuenta demo no tiene un rol compatible.');
+    const salida = await sb.auth.signOut();
+    mostrar('s-acceso');
+    aviso(salida.error
+      ? `Esta app es para pacientes. No pude cerrar la sesión: ${traducirError(salida.error.message)}`
+      : 'Esta app es para pacientes.', true);
+    return;
+  }
+  try {
+    await cargarPaciente();
+  } catch (error) {
+    aviso(traducirError(error.message), true);
+  }
+}
+
+function validarCredenciales(email, password) {
+  if (!email) { aviso('Escribe tu correo.', true); return false; }
+  if (!password) { aviso('Escribe tu contraseña.', true); return false; }
+  if (password.length < 6) { aviso('La contraseña debe tener al menos 6 caracteres.', true); return false; }
+  return true;
+}
+
+$('#ir-registro').onclick = e => {
+  e.preventDefault();
+  $('#f-login').hidden = true;
+  $('#f-registro').hidden = false;
+  aviso('');
+};
+$('#ir-login').onclick = e => {
+  e.preventDefault();
+  $('#f-registro').hidden = true;
+  $('#f-login').hidden = false;
+  aviso('');
+};
+$('#f-login').onsubmit = e => e.preventDefault();
+$('#f-registro').onsubmit = e => e.preventDefault();
+
+$('#b-registro').onclick = async () => {
+  const nombre = $('#r-nombre').value.trim();
+  const email = $('#r-email').value.trim();
+  const password = $('#r-pass').value;
+  if (!nombre) { aviso('Escribe tu nombre.', true); return; }
+  if (!validarCredenciales(email, password)) return;
+  const { data, error } = await sb.auth.signUp({
+    email, password, options: { data: { nombre, rol: 'paciente' } },
+  });
+  if (error) { aviso(traducirError(error.message), true); return; }
+  if (!data.session) {
+    aviso('Cuenta creada. Revisa tu correo para confirmar la cuenta y luego inicia sesión.');
+    $('#f-registro').hidden = true;
+    $('#f-login').hidden = false;
+    return;
+  }
+  aviso('Cuenta creada.');
+  await cargarAplicacion();
+};
+
+$('#b-login').onclick = async () => {
+  const email = $('#email').value.trim();
+  const password = $('#pass').value;
+  if (!validarCredenciales(email, password)) return;
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) { aviso(traducirError(error.message), true); return; }
+  await cargarAplicacion();
+};
+
+$('#b-salir').onclick = async () => {
+  if (MODO_DEMO) return;
+  const { error } = await sb.auth.signOut();
+  if (error) { aviso(traducirError(error.message), true); return; }
+  if (conexionBLE) limpiarConexion(conexionBLE);
+  usuario = null; perfil = null; miPaciente = null; planActivo = null;
+  $('#f-registro').hidden = true; $('#f-login').hidden = false;
+  aviso('');
+  mostrar('s-acceso');
+};
+
+$('#b-vincular').onclick = async () => {
+  const codigo = $('#codigo').value.trim().toUpperCase();
+  if (!codigo) { aviso('Escribe el código de tu terapeuta.', true); return; }
+  const { error } = await sb.rpc('vincular_paciente', { p_codigo: codigo });
+  if (error) { aviso(traducirError(error.message), true); return; }
+  aviso('¡Tu cuenta quedó vinculada!');
+  await cargarAplicacion();
+};
+
+$('#b-guardar-mascota').onclick = async () => {
+  const mascota = $('#mascota-nombre').value.trim();
+  if (!mascota) { aviso('Escribe el nombre de tu peluche.', true); return; }
+  const { error } = await sb.from('pacientes')
+    .update({ mascota, mascota_elegida: true }).eq('id', miPaciente.id);
+  if (error) { aviso(traducirError(error.message), true); return; }
+  miPaciente.mascota = mascota;
+  miPaciente.mascota_elegida = true;
+  await cargarPaciente();
+};
+
+$('#b-cambiar-mascota').onclick = e => {
+  e.preventDefault();
+  $('#mascota-nombre').value = miPaciente?.mascota?.trim() || 'Coco';
+  $('#b-cancelar-mascota').hidden = false;
+  aviso('');
+  mostrar('s-primera');
+};
+
+$('#b-cancelar-mascota').onclick = () => {
+  renderHome();
+  mostrar('s-inicio');
+};
+
+function renderDiasRecordatorio() {
+  const contenedor = $('#r-dias');
+  contenedor.replaceChildren();
+  for (let i = 0; i < 7; i++) {
+    const fila = document.createElement('div');
+    fila.className = 'dia';
+    const label = document.createElement('label');
+    const check = document.createElement('input');
+    check.type = 'checkbox'; check.dataset.dia = String(i); check.checked = horario[i] >= 0;
+    label.append(check, document.createTextNode(` ${DIAS[i]}`));
+    const hora = document.createElement('input');
+    hora.type = 'time'; hora.dataset.hora = String(i); hora.setAttribute('aria-label', `Hora del recordatorio: ${DIAS[i]}`);
+    hora.value = minutosHora(horario[i]); hora.disabled = !check.checked;
+    check.onchange = () => { hora.disabled = !check.checked; if (check.checked && !hora.value) hora.value = '09:00'; };
+    fila.append(label, hora);
+    contenedor.append(fila);
+  }
+  const objetivo = Number(planActivo?.sesiones_semana || 0);
+  $('#r-instruccion').textContent = objetivo
+    ? `Elige exactamente ${objetivo} días para tus recordatorios.`
+    : 'Necesitas un plan activo para configurar la cantidad de recordatorios.';
+}
+
+$('#b-recordatorios').onclick = () => {
+  renderDiasRecordatorio();
+  mostrar('s-recordatorios');
+};
+$('#b-volver-recordatorios').onclick = () => { renderHome(); mostrar('s-inicio'); };
+$('#b-guardar-recordatorios').onclick = async () => {
+  const objetivo = Number(planActivo?.sesiones_semana || 0);
+  if (!objetivo) { aviso('Pide a tu terapeuta que te asigne un plan activo antes de configurar recordatorios.', true); return; }
+  const nuevoHorario = Array(7).fill(-1);
+  let seleccionados = 0;
+  for (let i = 0; i < 7; i++) {
+    const check = $(`#r-dias input[data-dia="${i}"]`);
+    const hora = $(`#r-dias input[data-hora="${i}"]`);
+    if (!check.checked) continue;
+    seleccionados++;
+    if (!hora.value) { aviso(`Elige una hora para ${DIAS[i]}.`, true); return; }
+    const [h, m] = hora.value.split(':').map(Number);
+    nuevoHorario[i] = h * 60 + m;
+  }
+  if (seleccionados !== objetivo) {
+    aviso(`Elige exactamente ${objetivo} días. Has elegido ${seleccionados}.`, true);
+    return;
+  }
+  const { error } = await sb.from('pacientes')
+    .update({ horario: nuevoHorario, recordatorio_koala: false }).eq('id', miPaciente.id);
+  if (error) { aviso(traducirError(error.message), true); return; }
+  miPaciente.horario = nuevoHorario;
+  horario = nuevoHorario;
+  aviso('Tus recordatorios quedaron guardados.');
+  renderHome();
+  mostrar('s-inicio');
+};
+
+$('#b-volver').onclick = async () => {
+  try { await cargarProgreso(); renderHome(); mostrar('s-inicio'); }
+  catch (error) { aviso(traducirError(error.message), true); }
+};
+
+// FRASES Y ASISTENTE, conservados del prototipo.
+const MAX_INTENTOS = 2;
+const FRASES = {
+  saludo: [
+    '¡Hola, {p}! {m} ya te estaba esperando. Hoy vamos con calma, ¿te parece?',
+    'Qué bueno verte, {p}. {m} está listo para acompañarte un ratito.',
+    '¡Hola de nuevo, {p}! Vamos a hacer unos ejercicios juntos, sin apuro.',
+    '{p}, qué gusto. {m} tiene ganas de trabajar contigo hoy.',
+    'Hola, {p}. Acomódate bien, toma a {m} y empezamos cuando estés listo.',
+  ],
+  instr1: [
+    'Toma a {m} por los costados y apriétalo con la mano derecha, como si apretaras una pelota. La otra mano solo lo sostiene.',
+    'Vamos con la mano derecha: aprieta el costado de {m} y aguanta un momentito.',
+    'Ahora la derecha. Aprieta suave pero firme, como cuando exprimes una esponja, y mantén.',
+  ],
+  instr2: [
+    'Ahora con la mano izquierda: aprieta el costado de {m} como una pelota y sostén un momento.',
+    'Le toca a la izquierda. La derecha solo lo sujeta, y con la izquierda aprietas y aguantas.',
+    'Vamos con la izquierda. Aprieta firme y quédate así unos segundos.',
+  ],
+  instr3: [
+    'Ahora con las dos manos a la vez: aprieta a {m} como si le dieras un abrazo fuerte, y mantén.',
+    'Toma a {m} con ambas manos y apriétalo parejito por los dos lados. Aguanta un poquito.',
+    'Las dos manos juntas: un apretón firme a {m} y lo sostienes.',
+  ],
+  instr4: [
+    'Ahora inclina a {m} hacia un lado, despacito, y déjalo así un momento.',
+    'Vamos a inclinarlo: llévalo hacia adelante o a un costado y sostén la posición un ratito.',
+    'Inclina a {m} con cuidado, como si se asomara a mirar algo, y quédate así.',
+  ],
+  instr5: [
+    'Ahora levanta a {m} y muévelo un poquito, como si lo pasearas.',
+    'Alza a {m} y dale un paseíto en el aire, con movimientos suaves.',
+    'Levántalo y muévelo de un lado a otro, sin prisa.',
+  ],
+  instr6: [
+    'Abraza a {m} con las dos manos. Mantén el abrazo y luego inclínalo hacia donde te indique {m}.',
+    'Sujeta a {m} con un abrazo firme y acompáñalo con una inclinación suave.',
+  ],
+  instr7: [
+    'Abraza a {m} con las dos manos y llévalo con movimientos suaves.',
+    'Mantén a {m} bien abrazado mientras lo mueves con cuidado.',
+  ],
+  otraRep: [ 'Una vez más, igual que antes.', 'Vamos con la siguiente.', 'Otra más, tú puedes.', 'Repetimos una vez más.' ],
+  ahora:   [ '¡Ahora!', 'Cuando quieras.', 'Dale, ahora.', 'Ahí vamos.' ],
+  exito: [
+    '¡Muy bien! Eso estuvo excelente.', '¡Eso, {p}! A {m} le encantó.', 'Perfecto, se notó la fuerza.',
+    '¡Qué bien lo hiciste!', 'Así mismo. Sigue así.', '¡Bravo! Lo lograste.',
+  ],
+  mejora: [
+    'Además, hoy lo hiciste con más fuerza que la última vez. ¡Se nota el avance!',
+    'Y fíjate: hoy superaste tu marca anterior.',
+  ],
+  reintento: [
+    'Estuvo cerca. Respira y probamos otra vez, con calma.',
+    'Casi, casi. ¿Lo intentamos una vez más?',
+    'No te preocupes, intentemos de nuevo tranquilamente.',
+  ],
+  soltar: [
+    'Está bien, por hoy lo dejamos ahí. Lo importante es que lo intentaste.',
+    'No salió esta vez y no pasa nada. Pasemos al siguiente.',
+    'Ese lo dejamos para otro día, sin presión. Seguimos.',
+  ],
+  transicion: [ 'Muy bien, cambiamos de ejercicio.', 'Ahora vamos con otro.', 'Pasemos al siguiente ejercicio.' ],
+  despedida: [
+    '¡Terminamos por hoy, {p}! Lo hiciste muy bien. {m} te espera para la próxima.',
+    'Listo, {p}. Gracias por hacer tus ejercicios hoy; {m} está muy contento.',
+    '¡Sesión completa! Descansa, {p}. Nos vemos pronto con {m}.',
+  ],
+  yaHoy:   [ 'Hoy ya hiciste tu sesión, {p}. Descansa y nos vemos en la próxima.' ],
+  semana:  [ 'Ya completaste todas tus sesiones de esta semana, {p}. ¡Excelente trabajo!' ],
+  bateria: [ 'Parece que {m} tiene poca batería. Ponlo a cargar y lo intentamos después.' ],
+  perdida: [ 'Se perdió la conexión con {m}. Revisa que esté encendido y vuelve a conectarlo.' ],
+};
+const ultimaFrase = {};
+function frase(clave, extra = {}) {
+  const lista = FRASES[clave];
+  let i = Math.floor(Math.random() * lista.length);
+  if (lista.length > 1 && i === ultimaFrase[clave]) i = (i + 1) % lista.length;
+  ultimaFrase[clave] = i;
+  const v = { p: perfil?.nombre || miPaciente?.nombre || 'Paciente', m: nombrePeluche(), ...extra };
+  return lista[i].replace(/\{(\w)\}/g, (_, k) => v[k] ?? '');
+}
+
+// VOZ, conservada del prototipo.
+let voces = [];
+function vozElegida() {
+  return voces.find(voz => /\bgoogle\b/i.test(voz.name) && /^es(?:-|$)/i.test(voz.lang))
+    || voces.find(voz => /419|MX|US|PE|CO/i.test(voz.lang))
+    || voces[0]
+    || null;
+}
+
+function cargarVoces() {
+  if ('speechSynthesis' in window) {
+    voces = speechSynthesis.getVoices().filter(voz => /^es(?:-|$)/i.test(voz.lang));
+  }
+}
+
+if ('speechSynthesis' in window) {
+  cargarVoces();
+  speechSynthesis.onvoiceschanged = cargarVoces;
+}
+
+function decir(texto) {
+  $('#asist').textContent = texto;
+  return new Promise(fin => {
+    const espera = Math.min(6000, 900 + texto.length * 55);
+    if (!$('#chk-voz').checked || !('speechSynthesis' in window)) {
+      setTimeout(fin, espera);
+      return;
+    }
+    const u = new SpeechSynthesisUtterance(texto);
+    const voz = vozElegida();
+    u.lang = voz?.lang || 'es-419';
+    u.rate = 0.95;
+    if (voz) u.voice = voz;
+    let listo = false;
+    const ok = () => { if (!listo) { listo = true; fin(); } };
+    u.onend = ok; u.onerror = ok; setTimeout(ok, espera + 8000);
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  });
+}
+
+// UART Nordic BLE, UUID y órdenes de ejercicio conservados del prototipo.
+const SVC = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+const CMD = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
+const EVT = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+let conexionBLE = null, cmdChar = null, cola = Promise.resolve();
+const oyentes = [];
+let handshakeReady = false;
+let ejActual = null;
+let direccionObjetivo = '0';
+let liveActual = null;
+let abortar = null;
+let sesionActiva = false;
+let sesionEnCurso = null;
+let mejoresAnteriores = {};
+const CLAVE_COLA = 'koala_sesiones_pendientes';
+let cuentaDemoActualId = '';
+
+function log(texto) {
+  const l = $('#log');
+  l.textContent = (texto + '\n' + l.textContent).slice(0, 4000);
+}
+
+function enviar(texto) {
+  log('→ ' + texto);
+  const canal = cmdChar;
+  const escritura = cola.then(async () => {
+    if (!canal || canal !== cmdChar) throw new Error('Bluetooth desconectado');
+    await canal.writeValue(new TextEncoder().encode(texto + '\n'));
+  });
+  cola = escritura.catch(error => { log('Error de envío: ' + error.message); });
+  return escritura;
+}
+
+function esperar(condicion, ms = 30000) {
+  let oyente;
+  const p = new Promise((ok, mal) => {
+    const timer = setTimeout(() => {
+      const i = oyentes.indexOf(oyente);
+      if (i >= 0) oyentes.splice(i, 1);
+      mal(new Error('tiempo'));
+    }, ms);
+    oyente = {
+      condicion,
+      ok: linea => { clearTimeout(timer); ok(linea); },
+      mal: error => { clearTimeout(timer); mal(error); },
+    };
+    oyentes.push(oyente);
+  });
+  p.catch(() => {});
+  return p;
+}
+
+function cancelarEsperas(error) {
+  for (const o of [...oyentes]) {
+    const i = oyentes.indexOf(o);
+    if (i >= 0) oyentes.splice(i, 1);
+    o.mal(error);
+  }
+}
+
+function alRecibir(linea) {
+  log('← ' + linea);
+  const p = linea.split(',');
+  if (p[0] === 'EJ' && p[1] === 'PREP') {
+    const tipo = Number(p[2]);
+    if (ejActual && tipo === Number(ejActual.tipo)) {
+      direccionObjetivo = direccionClave(p[3]);
+      if (tipo === 4 || tipo === 6) {
+        $('#asist').textContent = `Prepárate para inclinar hacia ${direccionTexto(direccionObjetivo)}.`;
+      }
+    }
+  }
+  if (p[0] === 'GUIA' && p[1] === 'DIRECCION') {
+    direccionObjetivo = direccionClave(p[3]);
+    $('#asist').textContent = `Inclina hacia ${direccionTexto(direccionObjetivo)}.`;
+    if (liveActual) mostrarLive(liveActual);
+  }
+  if (p[0] === 'GUIA' && p[1] === 'SOLTO') {
+    $('#asist').textContent = 'No lo sueltes.';
+  }
+  if (p[0] === 'LIVE') mostrarLive(p);
+  if (p[0] === 'BAT' && handshakeReady && p[1] !== undefined) {
+    $('#c-bat').textContent = 'Batería: ' + p[1] + ' %';
+  }
+  if (p[0] === 'HOLA') {
+    if (p[2] !== undefined) $('#c-bat').textContent = `Batería: ${p[2]} %`;
+  }
+  for (const o of [...oyentes]) {
+    if (o.condicion(p)) {
+      oyentes.splice(oyentes.indexOf(o), 1);
+      o.ok(p);
+    }
+  }
+}
+
+function estadoConexion(texto, lista = false) {
+  $('#c-con').textContent = texto;
+  $('#c-con').classList.toggle('ok', lista);
+}
+
+function limpiarConexion(conexion) {
+  if (conexion !== conexionBLE) return;
+  conexionBLE = null;
+  conexion.control.abort();
+  cmdChar = null;
+  cola = Promise.resolve();
+  handshakeReady = false;
+  if (sesionActiva) abortar = 'perdida';
+  cancelarEsperas(new Error('perdida'));
+  if (conexion.dispositivo?.gatt.connected) conexion.dispositivo.gatt.disconnect();
+  estadoConexion(`${nombrePeluche()} desconectado`);
+  $('#c-bat').textContent = 'Batería: -';
+  $('#b-conectar').disabled = false;
+  renderProgreso();
+}
+
+async function conectar() {
+  if (conexionBLE || sesionActiva) return;
+  if (!navigator.bluetooth) {
+    aviso('Este navegador no permite Bluetooth web. Usa Chrome o Edge en un sitio seguro.', true);
+    return;
+  }
+  const conexion = { control: new AbortController(), dispositivo: null };
+  const { signal } = conexion.control;
+  conexionBLE = conexion;
+  $('#b-iniciar').disabled = true;
+  $('#b-conectar').disabled = true;
+  aviso('');
+  estadoConexion(`Conectando con ${nombrePeluche()}…`);
+  try {
+    const dispositivo = await navigator.bluetooth.requestDevice({
+      filters: [{ namePrefix: 'Koala' }, { services: [SVC] }],
+      optionalServices: [SVC],
+    });
+    signal.throwIfAborted();
+    conexion.dispositivo = dispositivo;
+    dispositivo.addEventListener('gattserverdisconnected', () => {
+      limpiarConexion(conexion);
+      aviso(`Se perdió la conexión con ${nombrePeluche()}. Puedes volver a conectarlo.`, true);
+    }, { signal });
+    const servidor = await dispositivo.gatt.connect();
+    if (signal.aborted && servidor.connected && conexionBLE?.dispositivo !== dispositivo) servidor.disconnect();
+    signal.throwIfAborted();
+    const servicio = await servidor.getPrimaryService(SVC);
+    const canal = await servicio.getCharacteristic(CMD);
+    const evt = await servicio.getCharacteristic(EVT);
+    signal.throwIfAborted();
+    let rx = '';
+    const decoder = new TextDecoder();
+    evt.addEventListener('characteristicvaluechanged', e => {
+      rx += decoder.decode(e.target.value, { stream: true });
+      let k;
+      while ((k = rx.indexOf('\n')) >= 0) {
+        const linea = rx.slice(0, k).trim();
+        rx = rx.slice(k + 1);
+        if (linea) alRecibir(linea);
+      }
+    }, { signal });
+    await evt.startNotifications();
+    signal.throwIfAborted();
+    cmdChar = canal;
+
+    await cargarProgreso();
+    signal.throwIfAborted();
+    const epoch = Math.floor(Date.now() / 1000);
+    const tz = -new Date().getTimezoneOffset();
+    await enviar(`TIME,${epoch},${tz}`);
+    await enviar(miPaciente?.modo_prueba
+      ? 'ESTADO,99,0,0'
+      : `ESTADO,${planVigente ? Number(planActivo.sesiones_semana) : 0},${sesionesSemana.length},${sesionHoy ? 1 : 0}`);
+    signal.throwIfAborted();
+    const respuestaHola = esperar(p => p[0] === 'HOLA', 10000);
+    await enviar('HOLA');
+    await respuestaHola;
+    signal.throwIfAborted();
+    handshakeReady = true;
+    estadoConexion(`${nombrePeluche()} conectado`, true);
+    renderProgreso();
+  } catch (error) {
+    if (conexion !== conexionBLE) return;
+    limpiarConexion(conexion);
+    if (error.name === 'NotFoundError') {
+      aviso('No se seleccionó ningún dispositivo. Puedes intentarlo de nuevo.');
+    } else {
+      aviso(`${nombrePeluche()} no respondió o no se pudo sincronizar. Intenta conectarlo de nuevo.`, true);
+    }
+    log('Conexión: ' + error.message);
+  }
+}
+
+function barra(titulo, valor, meta, unidad) {
+  const v = Number.isFinite(valor) ? valor : 0;
+  const tieneMeta = Number.isFinite(meta) && meta > 0;
+  const m = tieneMeta ? meta : 1;
+  const pct = Math.max(0, Math.min(100, v / (m * 2) * 100));
+  return `<div class="pequeno">${titulo}: <b>${v.toFixed(1)} ${unidad}</b> (${tieneMeta ? `meta ${m} ${unidad}` : `meta por defecto de ${nombrePeluche()}`})</div>
+    <div class="barra"><div class="relleno${tieneMeta && v >= m ? ' alcanzado' : ''}" style="width:${pct}%"></div>${tieneMeta ? '<div class="meta"></div>' : ''}</div>`;
+}
+
+function metaAbrazo(e) {
+  const valor = Number(e.meta);
+  return Number.isFinite(valor) && valor > 0 ? valor : 2;
+}
+
+function indicadorAbrazo(fL, fR, e) {
+  if (!Number.isFinite(fL) || !Number.isFinite(fR)) {
+    return '<div class="abrazo espera">Esperando los sensores del abrazo…</div>';
+  }
+  const meta = metaAbrazo(e);
+  const correcto = fL >= meta && fR >= meta;
+  const estado = correcto ? 'ok' : 'no';
+  return `<div class="abrazo ${estado}">${correcto ? 'Abrazo correcto' : 'Ajusta el abrazo'} · Izquierda ${fL.toFixed(1)} N / Derecha ${fR.toFixed(1)} N (meta ${meta.toFixed(1)} N por lado)</div>`;
+}
+
+function barraInclinacionGrados(grados, metaGrados, objetivo) {
+  // Misma escala que las demás barras: la meta queda en la mitad y la barra se llena al doble de la meta.
+  // Si el plan usa la meta por defecto (0), se muestra la del koala (8°).
+  const meta = Number(metaGrados) > 0 ? Number(metaGrados) : META_INCLINACION_DEFECTO;
+  const g = Number.isFinite(grados) ? grados : 0;
+  const porcentaje = Math.max(0, Math.min(100, g / (meta * 2) * 100));
+  const textoDireccionOpuesta = g < -1
+    ? '<div class="pequeno">Inclínalo hacia el otro lado</div>'
+    : '';
+  return `<div class="pequeno">Grados hacia ${objetivo}: <b>${g.toFixed(1)}°</b> (meta ${meta.toFixed(1)}°)</div>
+    <div class="barra"><div class="relleno${g >= meta ? ' alcanzado' : ''}" style="width:${porcentaje}%"></div><div class="meta"></div></div>
+    ${textoDireccionOpuesta}`;
+}
+
+function panelDireccion(dirActual, grados, metaGrados, detalle, crearBarra = null) {
+  const objetivo = direccionObjetivo !== '0' ? direccionObjetivo : direccionClave(ejActual?.direccion);
+  const textoObjetivo = direccionTexto(objetivo);
+  const textoActual = direccionTexto(dirActual);
+  const barraAngulo = crearBarra
+    ? crearBarra(textoObjetivo)
+    : barra(`Grados hacia ${textoObjetivo}`, grados, metaGrados, '°');
+  return `<div class="live-direccion"><span class="flecha-direccion" aria-label="Dirección objetivo ${textoObjetivo}">${direccionFlecha(objetivo)}</span><div><b>Inclina hacia ${textoObjetivo}</b><div class="pequeno">${detalle || `Dirección actual: ${textoActual}`}</div></div></div>${barraAngulo}`;
+}
+
+const META_INCLINACION_DEFECTO = 8;
+
+// Actualiza el panel en vivo sin recrear las barras: así el relleno se desliza (transición CSS)
+// en vez de parpadear cada 200 ms cuando llega una lectura LIVE.
+function pintarLive(html, destino = $('#live')) {
+  const plantilla = document.createElement('template');
+  plantilla.innerHTML = html.trim();
+  const nuevos = Array.from(plantilla.content.children);
+  const actuales = Array.from(destino.children);
+  const mismaForma = nuevos.length === actuales.length &&
+    nuevos.every((n, i) => n.tagName === actuales[i].tagName && n.className === actuales[i].className);
+  if (!mismaForma) { destino.replaceChildren(plantilla.content); return; }
+  nuevos.forEach((n, i) => {
+    const a = actuales[i];
+    if (n.classList.contains('barra')) {
+      const rn = n.querySelector('.relleno'), ra = a.querySelector('.relleno');
+      if (rn && ra && n.querySelectorAll('.meta').length === a.querySelectorAll('.meta').length) {
+        ra.style.width = rn.style.width;
+        ra.className = rn.className;
+        return;
+      }
+    }
+    if (a.innerHTML !== n.innerHTML) a.replaceWith(n);
+  });
+}
+
+function mostrarLive(p) {
+  if (!ejActual) return;
+  liveActual = p;
+  const e = ejActual;
+  if (e.tipo <= 3) {
+    const a = parseFloat(p[1]), b = parseFloat(p[2]);
+    pintarLive(barra('Mano izquierda', a, e.meta, 'N') + barra('Mano derecha', b, e.meta, 'N'));
+  } else if (e.tipo === 4) {
+    const roll = parseFloat(p[1]), pitch = parseFloat(p[2]);
+    const actual = p[3], gradosRecibidos = parseFloat(p[4]);
+    const gradosRespaldo = Math.max(
+      Number.isFinite(roll) ? Math.abs(roll) : 0,
+      Number.isFinite(pitch) ? Math.abs(pitch) : 0
+    );
+    const grados = Number.isFinite(gradosRecibidos) ? gradosRecibidos : gradosRespaldo;
+    const detalle = `Roll ${Number.isFinite(roll) ? roll.toFixed(1) : '–'}° · Pitch ${Number.isFinite(pitch) ? pitch.toFixed(1) : '–'}° · Dirección actual: ${direccionTexto(actual)}`;
+    pintarLive(panelDireccion(
+      actual,
+      grados,
+      e.meta,
+      detalle,
+      objetivo => barraInclinacionGrados(grados, e.meta, objetivo)
+    ));
+  } else if (e.tipo === 5) {
+    const movimiento = parseFloat(p[2]);
+    pintarLive(barra('Tiempo en movimiento', movimiento / 1000, e.mantener / 1000, 's'));
+  } else if (e.tipo === 6) {
+    const fL = parseFloat(p[1]), fR = parseFloat(p[2]), actual = p[3], grados = parseFloat(p[4]);
+    const metaGrados = Number(e.meta2) > 0 ? Number(e.meta2) : 8;
+    const detalle = `Dirección actual: ${direccionTexto(actual)}`;
+    pintarLive(indicadorAbrazo(fL, fR, e) + panelDireccion(actual, grados, metaGrados, detalle,
+      objetivo => barraInclinacionGrados(grados, metaGrados, objetivo)));
+  } else if (e.tipo === 7) {
+    const fL = parseFloat(p[1]), fR = parseFloat(p[2]), mov = parseFloat(p[3]), activo = parseFloat(p[4]);
+    const metaMovimiento = Number(e.meta2) > 0 ? Number(e.meta2) : 0.08;
+    const mantener = Number(e.mantener) > 0 ? Number(e.mantener) : 2000;
+    pintarLive(indicadorAbrazo(fL, fR, e) +
+      barra('Movimiento', mov, metaMovimiento, 'g') +
+      barra('Tiempo abrazado y en movimiento', activo / 1000, mantener / 1000, 's'));
+  }
+}
+
+function numeroSeguro(valor) {
+  const n = Number(valor);
+  return Number.isFinite(n) ? n : null;
+}
+
+function registro(e, repeticion, completado, intentos, r) {
+  const x = { tipo: e.tipo, repeticion, completado, intentos, meta: e.meta, soltadas: 0 };
+  if (!r) return x;
+  if (e.tipo <= 3) Object.assign(x, { pico_izq: numeroSeguro(r[3]), pico_der: numeroSeguro(r[4]), mantenido_ms: numeroSeguro(r[5]) });
+  else if (e.tipo === 4) Object.assign(x, { angulo_max: numeroSeguro(r[3]), direccion: r[4], mantenido_ms: numeroSeguro(r[5]) });
+  else if (e.tipo === 5) Object.assign(x, { pico_g: numeroSeguro(r[3]), movimiento_ms: numeroSeguro(r[4]), angulo_max: numeroSeguro(r[5]) });
+  else if (e.tipo === 6) Object.assign(x, {
+    pico_izq: numeroSeguro(r[3]), pico_der: numeroSeguro(r[4]), angulo_max: numeroSeguro(r[5]),
+    direccion: r[6], mantenido_ms: numeroSeguro(r[7]), soltadas: numeroSeguro(r[8]) ?? 0,
+  });
+  else if (e.tipo === 7) Object.assign(x, {
+    pico_izq: numeroSeguro(r[3]), pico_der: numeroSeguro(r[4]), pico_g: numeroSeguro(r[5]),
+    movimiento_ms: numeroSeguro(r[6]), soltadas: numeroSeguro(r[7]) ?? 0,
+  });
+  return x;
+}
+
+async function cargarMarcasAnteriores() {
+  mejoresAnteriores = {};
+  const sesiones = await sb.from('sesiones').select('id').eq('paciente_id', miPaciente.id).lt('fecha', hoyLocal());
+  if (sesiones.error) throw sesiones.error;
+  const ids = (sesiones.data || []).map(s => s.id);
+  if (!ids.length) return;
+  const intentos = await sb.from('intentos').select('tipo, pico_izq, pico_der, completado')
+    .eq('completado', true).in('sesion_id', ids);
+  if (intentos.error) throw intentos.error;
+  for (const r of intentos.data || []) {
+    if (![1,2,3,6,7].includes(Number(r.tipo))) continue;
+    const valor = r.tipo === 1 ? Number(r.pico_der) : r.tipo === 2 ? Number(r.pico_izq) : Math.min(Number(r.pico_izq), Number(r.pico_der));
+    if (Number.isFinite(valor)) mejoresAnteriores[r.tipo] = Math.max(mejoresAnteriores[r.tipo] || 0, valor);
+  }
+}
+
+function mejorAnterior(tipo) { return mejoresAnteriores[tipo] || 0; }
+function revisar() { if (abortar) throw new Error(abortar); }
+
+function fueraDeHorario(inicio) {
+  const dia = inicio.getDay();
+  const programada = Number(miPaciente.horario?.[dia] ?? -1);
+  if (!Number.isFinite(programada) || programada < 0) return true;
+  const actual = inicio.getHours() * 60 + inicio.getMinutes();
+  const diferencia = actual - programada;
+  return diferencia < -30 || diferencia > 60;
+}
+
+function avisoRechazo(codigo) {
+  if (codigo === 'YA_HOY') return frase('yaHoy');
+  if (codigo === 'SEMANA' || codigo === 'YA_SEMANA') return frase('semana');
+  return `Por ahora ${nombrePeluche()} no puede iniciar la sesión. Revisa tu plan y vuelve a intentarlo.`;
+}
+
+async function sesion() {
+  if (!handshakeReady || !cmdChar) { aviso(`Primero conecta ${nombrePeluche()}.`, true); return; }
+  try {
+    await cargarProgreso();
+  } catch (error) { aviso(traducirError(error.message), true); return; }
+  renderProgreso();
+  if (!planVigente) { aviso('Necesitas un plan activo para iniciar una sesión. Consulta con tu terapeuta.', true); return; }
+  if (!miPaciente?.modo_prueba && sesionHoy) { aviso(frase('yaHoy'), true); return; }
+  if (!miPaciente?.modo_prueba && sesionesSemana.length >= Number(planActivo.sesiones_semana)) { aviso(frase('semana'), true); return; }
+
+  const ejercicios = [...(planActivo.plan_ejercicios || [])].sort((a, b) => a.orden - b.orden)
+    .map(e => ({
+      ...e,
+      meta: Number(e.meta) || 0,
+      mantener: Number(e.mantener_ms) || 0,
+      tiempo: (Number(e.mantener_ms) || 0) + TIEMPO_PARA_ALCANZAR_S * 1000,
+      direccion: Number(e.direccion) || 0,
+      meta2: Number(e.meta2) || 0,
+      tolerancia_ms: Math.round(TOLERANCIA_FIJA_S * 1000),
+      reps: Number(e.repeticiones),
+    }));
+  if (!ejercicios.length || ejercicios.some(e => !Number.isFinite(e.reps) || e.reps < 1)) {
+    aviso('Tu plan todavía no tiene ejercicios listos. Pide ayuda a tu terapeuta.', true);
+    return;
+  }
+
+  const resultados = [];
+  const inicio = new Date();
+  const marcaFueraHorario = fueraDeHorario(inicio);
+  let startEnviado = false;
+  abortar = null;
+  sesionActiva = true;
+  mostrar('s-sesion');
+  $('#t-ej').textContent = 'Preparando…';
+  $('#t-rep').textContent = '';
+  $('#live').innerHTML = '';
+  try {
+    await cargarMarcasAnteriores();
+    revisar();
+    const rInicio = esperar(p => p[0] === 'SESION' || p[0] === 'RECHAZO', 8000);
+    if (miPaciente?.modo_prueba) await enviar('ESTADO,99,0,0');
+    await enviar('START');
+    startEnviado = true;
+    const r0 = await rInicio;
+    if (r0[0] === 'RECHAZO') {
+      startEnviado = false;
+      await decir(avisoRechazo(r0[1]));
+      revisar();
+      sesionActiva = false;
+      await cargarProgreso(); renderHome(); mostrar('s-inicio');
+      return;
+    }
+    await decir(frase('saludo'));
+    revisar();
+
+    for (let i = 0; i < ejercicios.length; i++) {
+      const e = ejercicios[i];
+      ejActual = e;
+      direccionObjetivo = String(e.direccion);
+      liveActual = null;
+      $('#t-ej').textContent = NOMBRE_EJ[e.tipo] || `Ejercicio ${e.tipo}`;
+      for (let rep = 1; rep <= e.reps; rep++) {
+        $('#t-rep').textContent = `Repetición ${rep} de ${e.reps}`;
+        let intentos = 0, hecho = false, ultimo = null;
+        while (intentos < MAX_INTENTOS && !hecho) {
+          revisar(); intentos++;
+          if (intentos > 1) await decir(frase('reintento'));
+          else await decir(rep === 1 ? frase('instr' + e.tipo) : frase('otraRep'));
+          revisar();
+
+          const pAhora = esperar(p => (p[0] === 'EJ' && p[1] === 'AHORA') || p[0] === 'ERROR', 10000);
+          const pRes = esperar(p => p[0] === 'RES' && Number(p[1]) === Number(e.tipo), e.tiempo + 15000);
+          const pListo = esperar(p => p[0] === 'EJ' && p[1] === 'LISTO', e.tiempo + 45000);
+          await enviar(`EJ,${e.tipo},${e.meta},${e.mantener},${e.tiempo},${e.direccion},${e.meta2},${e.tolerancia_ms}`);
+
+          const ahora = await pAhora;
+          if (ahora[0] === 'ERROR') {
+            cancelarEsperas(new Error('koala'));
+            throw new Error(ahora[1] === 'BATERIA' ? 'bateria' : 'koala');
+          }
+          $('#asist').textContent = frase('ahora');
+          ultimo = await pRes;
+          hecho = ultimo[2] === '1';
+          await pListo.catch(() => {});
+          if (abortar) {
+            resultados.push(registro(e, rep, hecho, intentos, ultimo));
+            throw new Error(abortar);
+          }
+          revisar();
+          if (hecho) {
+            let texto = frase('exito');
+            if ([1,2,3,6,7].includes(Number(e.tipo))) {
+              const antes = mejorAnterior(e.tipo);
+              const hoy = e.tipo === 1 ? +ultimo[4] : e.tipo === 2 ? +ultimo[3] : Math.min(+ultimo[3], +ultimo[4]);
+              if (antes > 0 && hoy > antes * 1.1) texto += ' ' + frase('mejora');
+            }
+            await decir(texto);
+            if (abortar) {
+              resultados.push(registro(e, rep, hecho, intentos, ultimo));
+              throw new Error(abortar);
+            }
+          }
+        }
+        resultados.push(registro(e, rep, hecho, intentos, ultimo));
+        if (!hecho) {
+          await decir(frase('soltar'));
+          revisar();
+          for (let r = rep + 1; r <= e.reps; r++) resultados.push(registro(e, r, false, 0, null));
+          break;
+        }
+      }
+      $('#live').innerHTML = '';
+      if (i < ejercicios.length - 1) {
+        await decir(frase('transicion'));
+        revisar();
+      }
+    }
+
+    const pFin = esperar(p => p[0] === 'SESION' && p[1] === 'FIN', 6000);
+    await enviar('END');
+    await pFin.catch(() => {});
+    revisar();
+    await decir(frase('despedida'));
+    revisar();
+    sesionActiva = false;
+    await terminarSesion(resultados, inicio, true, marcaFueraHorario);
+  } catch (error) {
+    ejActual = null;
+    cancelarEsperas(error);
+    if (cmdChar && startEnviado) {
+      try {
+        // X cancela el ejercicio en curso. END solo si hay resultados que se guardarán:
+        // si no, el koala contaría como hecha una sesión que no existe en la base de datos.
+        await enviar('X');
+        if (resultados.length) await enviar('END');
+      } catch (envioError) { log('No se pudo cerrar la sesión BLE: ' + envioError.message); }
+    }
+    if (error.message === 'bateria') await decir(frase('bateria'));
+    else if (error.message === 'perdida') await decir(frase('perdida'));
+    else if (error.message === 'usuario') $('#asist').textContent = 'Terminaste la sesión. Gracias por intentarlo.';
+    else if (error.message === 'tiempo') aviso(`${nombrePeluche()} tardó en responder. Revisa que siga conectado e inténtalo de nuevo.`, true);
+    else aviso(traducirError(error.message), true);
+    sesionActiva = false;
+    if (resultados.length) await terminarSesion(resultados, inicio, false, marcaFueraHorario);
+    else { mostrar('s-inicio'); renderProgreso(); }
+  }
+}
+
+function mostrarResumen(resultados, contenedor = $('#resumen')) {
+  contenedor.replaceChildren();
+  const logrados = resultados.filter(r => r.completado).length;
+  contenedor.append(crearCelda('p', `Lograste ${logrados} de ${resultados.length} ejercicios.`));
+  const tabla = document.createElement('table');
+  const encabezado = document.createElement('tr');
+  for (const texto of ['Ejercicio','Resultado','Dato']) encabezado.append(crearCelda('th', texto));
+  tabla.append(encabezado);
+  for (const r of resultados) {
+    let dato = '–';
+    if (r.tipo === 6) {
+      dato = `Abrazo ${r.pico_izq ?? '–'} / ${r.pico_der ?? '–'} N · ${r.angulo_max ?? '–'}° hacia ${direccionTexto(r.direccion)} · soltadas ${r.soltadas}`;
+    } else if (r.tipo === 7) {
+      dato = `Abrazo ${r.pico_izq ?? '–'} / ${r.pico_der ?? '–'} N · ${r.pico_g ?? '–'} g · ${(Number(r.movimiento_ms || 0) / 1000).toFixed(1)} s · soltadas ${r.soltadas}`;
+    } else if (r.pico_izq !== undefined) dato = `Izq ${r.pico_izq} N · Der ${r.pico_der} N`;
+    else if (r.direccion) dato = `${r.angulo_max}° hacia ${direccionTexto(r.direccion)}`;
+    else if (r.pico_g !== undefined) dato = `${(r.movimiento_ms / 1000).toFixed(1)} s en movimiento`;
+    const fila = document.createElement('tr');
+    fila.append(
+      crearCelda('td', `${NOMBRE_EJ[r.tipo] || 'Ejercicio'} (${r.repeticion})`),
+      crearCelda('td', r.completado ? '✅ Logrado' : 'No completado'),
+      crearCelda('td', dato)
+    );
+    fila.children[1].className = r.completado ? 'logrado' : 'no';
+    tabla.append(fila);
+  }
+  contenedor.append(tabla);
+}
+
+const CAMPOS_INTENTO = ['tipo','repeticion','intentos','completado','meta','pico_izq','pico_der','mantenido_ms','angulo_max','direccion','pico_g','movimiento_ms','soltadas'];
+
+function mismaFilaIntento(a, b) {
+  return CAMPOS_INTENTO.every(k => {
+    const x = a[k], y = b[k];
+    if (x == null || y == null) return x == null && y == null;
+    if (typeof y === 'number') return Number(x) === y;
+    return x === y;
+  });
+}
+
+function leerColaLocal() {
+  try { return JSON.parse(localStorage.getItem(CLAVE_COLA) || '[]'); }
+  catch (error) { console.error('Cola local de sesiones inválida:', error); return []; }
+}
+
+function guardarColaLocal(colaLocal) {
+  localStorage.setItem(CLAVE_COLA, JSON.stringify(colaLocal));
+}
+
+function esSesionDuplicada(error) {
+  const texto = String(error?.message || error || '').toLowerCase();
+  return texto.includes('duplicate key') && texto.includes('sesiones');
+}
+
+async function subirSesionPendiente(item, colaLocal) {
+  let sesionId = item.sesionId;
+  if (!sesionId) {
+    const existente = await sb.from('sesiones').select('id, inicio').eq('paciente_id', item.pacienteId)
+      .eq('fecha', item.sesion.fecha).maybeSingle();
+    if (existente.error) throw existente.error;
+    if (existente.data) {
+      if (new Date(existente.data.inicio).getTime() !== new Date(item.sesion.inicio).getTime()) {
+        throw new Error('duplicate key in sesiones');
+      }
+      sesionId = existente.data.id;
+    }
+    else {
+      const insertada = await sb.from('sesiones').insert(item.sesion).select('id').single();
+      if (insertada.error) throw insertada.error;
+      sesionId = insertada.data.id;
+    }
+    item.sesionId = sesionId;
+    guardarColaLocal(colaLocal);
+  }
+  if (!item.intentos.length) return;
+  const previos = await sb.from('intentos').select(CAMPOS_INTENTO.join(',')).eq('sesion_id', sesionId);
+  if (previos.error) throw previos.error;
+  const restantes = [...(previos.data || [])];
+  const faltantes = [];
+  for (const intento of item.intentos) {
+    const indice = restantes.findIndex(r => mismaFilaIntento(r, intento));
+    if (indice >= 0) restantes.splice(indice, 1);
+    else faltantes.push({ ...intento, sesion_id: sesionId });
+  }
+  if (faltantes.length) {
+    const insertados = await sb.from('intentos').insert(faltantes);
+    if (insertados.error) throw insertados.error;
+  }
+}
+
+async function reintentarPendientes() {
+  if (!miPaciente || !navigator.onLine) return;
+  const colaLocal = leerColaLocal();
+  if (!colaLocal.length) return;
+  const pendientes = [];
+  for (let i = 0; i < colaLocal.length; i++) {
+    const item = colaLocal[i];
+    if (item.pacienteId !== miPaciente.id) { pendientes.push(item); continue; }
+    try { await subirSesionPendiente(item, colaLocal); }
+    catch (error) {
+      if (esSesionDuplicada(error)) {
+        aviso(traducirError(error.message), true);
+        continue;
+      }
+      pendientes.push(...colaLocal.slice(i));
+      aviso(`Una sesión sigue guardada en este dispositivo y no se pudo sincronizar. ${traducirError(error.message)}`, true);
+      break;
+    }
+  }
+  guardarColaLocal(pendientes);
+}
+
+async function terminarSesion(resultados, inicio, completa, fueraHorario) {
+  ejActual = null;
+  const sesionDatos = {
+    paciente_id: miPaciente.id,
+    plan_id: planActivo?.id || null,
+    fecha: hoyLocal(),
+    inicio: inicio.toISOString(),
+    duracion_s: Math.round((Date.now() - inicio.getTime()) / 1000),
+    completa,
+    fuera_de_horario: fueraHorario,
+    alarma_no_atendida: false,
+  };
+  const item = {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    pacienteId: miPaciente.id,
+    sesion: sesionDatos,
+    intentos: resultados.map(r => ({ ...r })),
+  };
+  const colaLocal = leerColaLocal();
+  colaLocal.push(item);
+  try { guardarColaLocal(colaLocal); }
+  catch (error) {
+    aviso('No pude guardar una copia local de la sesión. Revisa el espacio disponible en el dispositivo.', true);
+    console.error(error);
+  }
+
+  let guardada = false, duplicada = false;
+  try {
+    await subirSesionPendiente(item, colaLocal);
+    guardarColaLocal(colaLocal.filter(x => x.id !== item.id));
+    guardada = true;
+    aviso('Sesión guardada.');
+  } catch (error) {
+    if (esSesionDuplicada(error)) {
+      duplicada = true;
+      guardarColaLocal(colaLocal.filter(x => x.id !== item.id));
+      aviso(traducirError(error.message), true);
+    } else {
+      const esRed = /failed to fetch|networkerror|network request failed/i.test(String(error.message));
+      aviso(esRed
+        ? 'No hay conexión. Tu sesión quedó guardada en este dispositivo y se enviará automáticamente cuando vuelvas a abrir la app con internet.'
+        : `La sesión quedó guardada en este dispositivo, pero no se pudo enviar: ${traducirError(error.message)}`, true);
+    }
+  }
+
+  if (!guardada && !duplicada) {
+    sesionesSemana = [...sesionesSemana.filter(s => s.fecha !== hoyLocal()), { fecha: hoyLocal() }];
+    sesionHoy = true;
+  } else {
+    try { await cargarProgreso(); }
+    catch (error) { aviso(`La sesión se guardó, pero no pude actualizar el progreso: ${traducirError(error.message)}`, true); }
+  }
+  mostrarResumen(resultados);
+  mostrar('s-fin');
+  if (cmdChar) enviar('HOLA').catch(error => log('HOLA: ' + error.message));
+}
+
+const PASOS_PRUEBA = [
+  {
+    titulo: 'Aprieta con ambas manos',
+    guia: 'En una sesión real, aprieta ambos sensores a la vez. Aquí puedes simular la presión.',
+    accion: 'Simular presión',
+    lecturas: avance => barra('Mano izquierda', 3 * avance, 2.5, 'N') + barra('Mano derecha', 2.8 * avance, 2.5, 'N'),
+    resultado: { tipo: 3, repeticion: 1, completado: true, pico_izq: 3, pico_der: 2.8 },
+  },
+  {
+    titulo: 'Inclina hacia la izquierda',
+    guia: 'En una sesión real, inclina {m} hacia la izquierda. Aquí puedes simular el movimiento.',
+    accion: 'Simular inclinación',
+    lecturas: avance => barraInclinacionGrados(10 * avance, 8, 'la izquierda'),
+    resultado: { tipo: 4, repeticion: 1, completado: true, angulo_max: 10, direccion: '1' },
+  },
+];
+let origenPrueba = 's-acceso';
+let pasoPrueba = 0;
+let relojPrueba;
+
+function mostrarPasoPrueba() {
+  const paso = PASOS_PRUEBA[pasoPrueba];
+  const boton = $('#b-prueba-paso');
+  boton.hidden = !paso;
+  if (!paso) {
+    $('#prueba-ej').textContent = 'Resumen de la prueba';
+    $('#prueba-guia').textContent = 'Terminaste los dos ejercicios simulados.';
+    mostrarResumen(PASOS_PRUEBA.map(e => e.resultado), $('#prueba-live'));
+    $('#b-prueba-salir').textContent = 'Volver';
+    return;
+  }
+  $('#prueba-ej').textContent = paso.titulo;
+  $('#prueba-guia').textContent = paso.guia.replace('{m}', nombrePeluche());
+  $('#prueba-live').innerHTML = paso.lecturas(0);
+  boton.textContent = paso.accion;
+  boton.disabled = false;
+  boton.onclick = () => {
+    boton.disabled = true;
+    let muestra = 0;
+    relojPrueba = setInterval(() => {
+      muestra += 1;
+      pintarLive(paso.lecturas(muestra / 10), $('#prueba-live'));
+      if (muestra < 10) return;
+      clearInterval(relojPrueba);
+      $('#prueba-guia').textContent = 'Meta alcanzada en la simulación.';
+      boton.textContent = pasoPrueba === PASOS_PRUEBA.length - 1 ? 'Ver resumen' : 'Siguiente ejercicio';
+      boton.disabled = false;
+      boton.onclick = () => { pasoPrueba += 1; mostrarPasoPrueba(); };
+    }, 120);
+  };
+}
+
+function abrirPrueba(origen) {
+  origenPrueba = origen;
+  pasoPrueba = 0;
+  aviso('');
+  $('#b-prueba-salir').textContent = 'Salir de la prueba';
+  mostrarPasoPrueba();
+  mostrar('s-prueba');
+}
+
+$('#b-prueba-acceso').onclick = () => abrirPrueba('s-acceso');
+$('#b-prueba-inicio').onclick = () => abrirPrueba('s-inicio');
+$('#b-prueba-salir').onclick = () => {
+  clearInterval(relojPrueba);
+  mostrar(origenPrueba);
+};
+$('#b-conectar').onclick = conectar;
+$('#b-iniciar').onclick = async () => {
+  const actual = sesion();
+  sesionEnCurso = actual;
+  try { await actual; }
+  finally { if (sesionEnCurso === actual) sesionEnCurso = null; }
+};
+$('#b-terminar').onclick = () => {
+  if (!sesionActiva) return;
+  abortar = 'usuario';
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  cancelarEsperas(new Error('usuario'));
+};
+window.addEventListener('online', () => { reintentarPendientes().catch(error => aviso(traducirError(error.message), true)); });
+iniciarAppLocal();
+
+async function iniciarAppLocal() {
+  if (MODO_DEMO) {
+    $('#demo-cargando').hidden = false;
+    try {
+      let auth = await sb.auth.getSession();
+      if (auth.error) throw auth.error;
+      let session = auth.data.session;
+      if (session && !DEMO.cuentas.some(cuenta => cuenta.email.toLowerCase() === session.user.email?.toLowerCase())) {
+        const salida = await sb.auth.signOut();
+        if (salida.error) throw salida.error;
+        session = null;
+      }
+      if (!session) {
+        const cuenta = cuentaDemoInicial();
+        localStorage.setItem('demo_cuenta', cuenta.id);
+        const entrada = await sb.auth.signInWithPassword({ email: cuenta.email, password: cuenta.password });
+        if (entrada.error) throw entrada.error;
+      }
+      await cargarAplicacion();
+      actualizarSelectorDemo();
+      $('#demo-cargando').hidden = true;
+      document.documentElement.classList.remove('demo-pendiente');
+    } catch (error) {
+      $('#demo-cargando').hidden = true;
+      document.documentElement.classList.remove('demo-pendiente');
+      mostrar('s-acceso');
+      aviso(traducirError(error.message), true);
+    }
+    return;
+  }
+  try { await cargarAplicacion(); }
+  catch (error) { aviso(traducirError(error.message), true); mostrar('s-acceso'); }
+}
+$('#demo-cuenta').onchange = cambiarCuentaDemo;
+// BLUETOOTH_SESSION
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1888 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="images/pestana_pag_web.png">
+<link rel="apple-touch-icon" href="images/logo_app.png">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2E5E7E">
+<title>CareBuddy – Terapeuta</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js"></script>
+<script src="koala_config.js"></script>
+<script src="demo_config.js"></script>
+<script>if (typeof DEMO !== 'undefined' && DEMO && Array.isArray(DEMO.cuentas) && DEMO.cuentas.length) document.documentElement.classList.add('demo-pendiente');</script>
+<link rel="stylesheet" href="carebuddy.css">
+<style>
+  main.terapeuta .barra-superior { display:flex; align-items:center; justify-content:space-between; gap:20px; margin-bottom:18px; }
+  main.terapeuta .fila { gap:12px; flex-wrap:wrap; }
+  main.terapeuta .columna { display:flex; flex-direction:column; gap:14px; }
+  main.terapeuta .dos-columnas { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  main.terapeuta .tres-columnas { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; }
+  main.terapeuta #s-pacientes, main.terapeuta #s-detalle { max-width:none; }
+  main.terapeuta button { width:auto; }
+  main.terapeuta #s-acceso button { width:100%; }
+  main.terapeuta .barra-superior > button, main.terapeuta .fila > button,
+  main.terapeuta .tabs > button, main.terapeuta .ejercicio button { margin:0; }
+  main.terapeuta select { width:100%; min-height:48px; padding:10px 12px; border:1px solid var(--borde); border-radius:10px; background:var(--blanco); color:inherit; font:inherit; }
+  main.terapeuta input[type=number] { max-width:180px; }
+  main.terapeuta .tabla-wrap { overflow-x:auto; }
+  main.terapeuta tr.seleccionable { cursor:pointer; }
+  main.terapeuta tr.seleccionable:hover { background:var(--fondo-panel); }
+  main.terapeuta .ejercicio { display:grid; grid-template-areas:"handle orden tipo meta mantener reps meta2 direccion quitar"; grid-template-columns:32px 38px minmax(190px,1.5fr) repeat(4,minmax(105px,1fr)) minmax(130px,1fr) 74px; gap:8px; align-items:end; padding:12px 0; border-bottom:1px solid var(--borde); }
+  main.terapeuta .ejercicio > div { min-width:0; }
+  main.terapeuta .ejercicio label { margin-top:0; overflow:hidden; font-size:.82em; white-space:nowrap; text-overflow:ellipsis; }
+  main.terapeuta .ejercicio input[type=number] { width:100%; min-width:0; max-width:none; height:48px; padding:10px 8px; }
+  main.terapeuta .ejercicio select { width:100%; min-width:0; height:48px; padding:6px; white-space:nowrap; }
+  main.terapeuta .ejercicio .tipo { min-width:0; }
+  main.terapeuta .ejercicio .campo-inactivo { display:none; }
+  main.terapeuta .ejercicio .campo-tipo { grid-area:tipo; }
+  main.terapeuta .ejercicio .campo-meta { grid-area:meta; }
+  main.terapeuta .ejercicio .campo-meta2 { grid-area:meta2; }
+  main.terapeuta .ejercicio .campo-direccion { grid-area:direccion; }
+  main.terapeuta .ejercicio .campo-mantener { grid-area:mantener; }
+  main.terapeuta .ejercicio .campo-reps { grid-area:reps; }
+  main.terapeuta .ejercicio .arrastre { grid-area:handle; width:32px; min-width:32px; min-height:38px; padding:4px; touch-action:none; cursor:grab; font-size:1.2rem; }
+  main.terapeuta .ejercicio .arrastre:active { cursor:grabbing; }
+  main.terapeuta .ejercicio .orden-ejercicio { grid-area:orden; display:grid; min-height:38px; place-items:center; color:var(--texto-suave); font-weight:700; }
+  main.terapeuta .ejercicio .error-campo { display:block; margin-top:4px; color:var(--aviso); font-size:.78em; line-height:1.25; }
+  main.terapeuta .ejercicio .acciones { grid-area:quitar; display:flex; justify-content:flex-end; }
+  main.terapeuta .ejercicio .acciones button { flex:0 0 74px; width:74px; min-width:74px; min-height:38px; padding:7px 5px; }
+  main.terapeuta .ejercicio-arrastrado { border:2px dashed var(--principal); border-radius:10px; background:var(--fondo-panel); }
+  @media (max-width:1100px) {
+    main.terapeuta .ejercicio { grid-template-columns:repeat(4,minmax(0,1fr)); grid-template-areas:"handle orden tipo tipo" "meta meta mantener mantener" "meta2 meta2 reps reps" "direccion direccion direccion direccion" "quitar quitar . ."; }
+  }
+  main.terapeuta .tabs { display:flex; gap:8px; border-bottom:1px solid var(--borde); margin:18px 0; }
+  main.terapeuta .tabs button { border-radius:8px 8px 0 0; }
+  main.terapeuta .tabs button.activo { background:var(--principal); }
+  main.terapeuta .stat { padding:16px; background:var(--fondo-panel); border:1px solid var(--borde); border-radius:16px; }
+  main.terapeuta .stat strong { display:block; font-size:26px; }
+  main.terapeuta .grafico { min-height:290px; }
+  main.terapeuta .grafico canvas { max-height:330px; }
+  main.terapeuta .lista-alertas li { margin:7px 0; }
+  main.terapeuta .oculto { display:none !important; }
+  @media (max-width:1000px) {
+    main.terapeuta .tres-columnas { grid-template-columns:1fr 1fr; }
+  }
+  @media (max-width:680px) {
+    main.terapeuta .barra-superior { align-items:flex-start; flex-direction:column; }
+    main.terapeuta .dos-columnas, main.terapeuta .tres-columnas { grid-template-columns:1fr; }
+    main.terapeuta .ejercicio { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    main.terapeuta .ejercicio[data-tipo="1"],
+    main.terapeuta .ejercicio[data-tipo="2"],
+    main.terapeuta .ejercicio[data-tipo="3"],
+    main.terapeuta .ejercicio[data-tipo="5"] { grid-template-areas:"handle orden" "tipo tipo" "meta mantener" "reps ." "quitar quitar"; }
+    main.terapeuta .ejercicio[data-tipo="4"] { grid-template-areas:"handle orden" "tipo tipo" "meta mantener" "direccion reps" "quitar quitar"; }
+    main.terapeuta .ejercicio[data-tipo="6"] { grid-template-areas:"handle orden" "tipo tipo" "meta mantener" "meta2 reps" "direccion direccion" "quitar quitar"; }
+    main.terapeuta .ejercicio[data-tipo="7"] { grid-template-areas:"handle orden" "tipo tipo" "meta mantener" "meta2 reps" "quitar quitar"; }
+    main.terapeuta .ejercicio .campo-tipo { grid-area:tipo; }
+    main.terapeuta .ejercicio .campo-meta { grid-area:meta; }
+    main.terapeuta .ejercicio .campo-meta2 { grid-area:meta2; }
+    main.terapeuta .ejercicio .campo-direccion { grid-area:direccion; }
+    main.terapeuta .ejercicio .campo-mantener { grid-area:mantener; }
+    main.terapeuta .ejercicio .campo-reps { grid-area:reps; }
+    main.terapeuta .ejercicio .acciones { grid-area:quitar; }
+    main.terapeuta .ejercicio .arrastre { grid-area:handle; }
+    main.terapeuta .ejercicio .orden-ejercicio { grid-area:orden; }
+  }
+</style>
+</head>
+<body>
+<main class="terapeuta">
+  <header class="cabecera">
+    <div class="marca">
+      <img class="marca-logo" src="images/Logo_CareBuddy.png" alt="CareBuddy">
+    </div>
+    <div class="cabecera-acciones">
+      <div class="demo-selector" id="demo-selector" hidden>
+        <span class="demo-etiqueta"><span class="demo-etiqueta-completa">Modo demostración</span><span class="demo-etiqueta-corta" aria-hidden="true">Demo</span></span>
+        <div class="demo-perfil">
+          <button type="button" class="demo-perfil-boton" id="demo-perfil-boton" aria-haspopup="menu" aria-expanded="false" aria-controls="demo-perfil-menu">
+            <span class="demo-avatar demo-avatar-boton" id="demo-avatar-activo" aria-hidden="true"></span>
+            <span class="demo-perfil-titulo" id="demo-titulo-activo"></span>
+            <svg class="demo-chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7.5 5 5 5-5"></path></svg>
+            <span class="demo-spinner" id="demo-spinner" aria-hidden="true" hidden></span>
+          </button>
+          <div class="demo-perfil-menu" id="demo-perfil-menu" role="menu" aria-labelledby="demo-perfil-boton" hidden>
+            <div class="demo-menu-cabecera" role="presentation">Cambiar perfil</div>
+            <div class="demo-opciones" id="demo-opciones" role="group" aria-label="Perfiles disponibles"></div>
+            <div class="demo-menu-pie" role="presentation">Perfiles de prueba para la presentación.</div>
+          </div>
+        </div>
+        <select id="demo-cuenta" aria-hidden="true" tabindex="-1" hidden></select>
+      </div>
+      <button class="sec oculto" id="b-salir">Cerrar sesión</button>
+    </div>
+  </header>
+  <div id="demo-cargando" class="demo-cargando" role="status" aria-live="polite" hidden>Cargando…</div>
+  <div id="msg" class="msg" role="status" aria-live="polite" hidden></div>
+
+  <section id="s-acceso" tabindex="-1">
+    <div class="acceso-intro">
+      <img class="marca-logo acceso-logo" src="images/Logo_CareBuddy.png" alt="CareBuddy">
+      <h1>Portal del terapeuta</h1>
+      <p>Configura los ejercicios de tus pacientes y revisa su progreso de fuerza, movimiento y adherencia.</p>
+    </div>
+    <div class="acceso-formularios">
+      <form id="f-login">
+        <h2>Iniciar sesión</h2>
+        <label for="email">Correo</label><input id="email" type="email" autocomplete="email">
+        <label for="pass">Contraseña</label><input id="pass" type="password" autocomplete="current-password">
+        <button type="button" id="b-login">Entrar</button>
+        <p>¿Primera vez? <a href="#" id="ir-registro">Crear cuenta de terapeuta</a></p>
+      </form>
+      <form id="f-registro" hidden>
+        <h2>Crear cuenta de terapeuta</h2>
+        <label for="r-nombre">Nombre</label><input id="r-nombre" type="text" autocomplete="name">
+        <label for="r-email">Correo</label><input id="r-email" type="email" autocomplete="email">
+        <label for="r-pass">Contraseña (mínimo 6 caracteres)</label><input id="r-pass" type="password" autocomplete="new-password">
+        <button type="button" id="b-registro">Crear cuenta</button>
+        <p>¿Ya tienes cuenta? <a href="#" id="ir-login">Iniciar sesión</a></p>
+      </form>
+    </div>
+  </section>
+
+  <section id="s-pacientes" hidden>
+    <div class="barra-superior">
+      <div><h2 id="saludo-terapeuta">Mis pacientes</h2><p class="muted">Selecciona un paciente para configurar su plan o revisar su progreso.</p></div>
+      <button id="b-nuevo">Nuevo paciente</button>
+    </div>
+    <form id="f-nuevo" class="card oculto">
+      <h3>Agregar paciente</h3>
+      <div class="fila">
+        <div style="flex:1"><label for="nuevo-nombre">Nombre del paciente</label><input id="nuevo-nombre" type="text" maxlength="100"></div>
+        <button type="button" id="b-crear-paciente">Crear paciente</button>
+        <button type="button" class="sec" id="b-cancelar-nuevo">Cancelar</button>
+      </div>
+    </form>
+    <div id="nuevo-codigo" class="msg oculto"></div>
+    <div class="tabla-wrap">
+      <table>
+        <thead><tr><th>Paciente</th><th>Código</th><th>Vinculado</th><th>Plan activo</th><th>Esta semana</th><th>Última sesión</th></tr></thead>
+        <tbody id="lista-pacientes"></tbody>
+      </table>
+    </div>
+    <p id="sin-pacientes" class="muted oculto">Todavía no tienes pacientes. Usa “Nuevo paciente” para agregar uno.</p>
+  </section>
+
+  <section id="s-detalle" hidden>
+    <div class="barra-superior">
+      <div><h2 id="detalle-nombre">Paciente</h2><div class="fila"><span class="chip" id="detalle-codigo"></span><span class="chip" id="detalle-vinculo"></span></div></div>
+      <button class="sec" id="b-volver-pacientes">Volver a mis pacientes</button>
+    </div>
+    <div class="tabs">
+      <button id="tab-plan">Configurar plan</button>
+      <button id="tab-progreso" class="sec">Ver progreso</button>
+    </div>
+
+    <div id="panel-plan">
+      <div class="tres-columnas">
+        <div><label for="plan-fecha">Fecha de inicio</label><input id="plan-fecha" type="date"></div>
+        <div><label for="plan-semanas">Número de semanas</label><input id="plan-semanas" type="number" min="1" step="1"></div>
+        <div><label for="plan-sesiones">Sesiones por semana</label><input id="plan-sesiones" type="number" min="1" max="7" step="1"></div>
+      </div>
+      <p id="duracion-estimada" class="muted" aria-live="polite">Duración aproximada por sesión: 1 min</p>
+      <div class="fila" style="margin-top:14px">
+        <button type="button" class="sec" id="b-ejemplo">Usar plan de ejemplo</button>
+        <label for="nuevo-tipo" style="margin:0">Agregar ejercicio</label>
+        <select id="nuevo-tipo" style="max-width:300px">
+          <option value="1">Presión derecha</option><option value="2">Presión izquierda</option>
+          <option value="3">Presión ambas</option><option value="4">Inclinar</option>
+          <option value="5">Levantar/mover</option><option value="6">Abrazar e inclinar</option>
+          <option value="7">Abrazar y llevar</option>
+        </select>
+        <button type="button" id="b-agregar-ejercicio">Agregar</button>
+      </div>
+      <div id="lista-ejercicios"></div>
+      <button type="button" id="b-guardar-plan">Guardar plan nuevo</button>
+    </div>
+
+    <div id="panel-progreso" hidden>
+      <div class="filtros-progreso">
+        <div><label for="filtro-desde">Desde</label><input id="filtro-desde" type="date"></div>
+        <div><label for="filtro-hasta">Hasta</label><input id="filtro-hasta" type="date"></div>
+        <div class="filtros-rapidos">
+          <button type="button" class="sec" id="b-ultimas-cuatro">Últimas 4 semanas</button>
+          <button type="button" class="sec" id="b-todo-plan">Todo el plan</button>
+          <button type="button" class="sec" id="b-este-mes">Este mes</button>
+        </div>
+      </div>
+      <div class="tres-columnas" style="margin-top:18px">
+        <div class="stat"><span>Adherencia del plan</span><strong id="porcentaje-adherencia">–</strong><span id="detalle-adherencia" class="muted"></span></div>
+        <div class="stat">
+          <span>Sesiones registradas</span><strong id="total-sesiones">–</strong><span class="muted">En el período seleccionado</span>
+          <span class="muted">Duración real promedio: <b id="duracion-promedio">–</b></span>
+          <span class="muted" id="duracion-estimada-dashboard">Estimación del plan: —</span>
+        </div>
+        <div class="stat"><span>Sesiones incompletas</span><strong id="total-incompletas">–</strong><span class="muted">Revisar con el paciente</span></div>
+      </div>
+      <div id="graficas-dashboard" class="graficas-dashboard">
+        <div id="cargando-progreso" class="cargando-progreso" role="status" hidden>Cargando…</div>
+        <div class="dos-columnas" style="margin-top:18px">
+          <div class="card grafico"><h3>Adherencia por semana del plan</h3><canvas id="grafico-adherencia"></canvas></div>
+          <div class="card grafico"><h3>Fuerza promedio por sesión (pico de cada intento)</h3><canvas id="grafico-fuerza"></canvas></div>
+          <div class="card grafico"><h3>Ángulo máximo por sesión (°)</h3><canvas id="grafico-angulo"></canvas></div>
+          <div class="card grafico"><h3>Movimiento por sesión (s)</h3><canvas id="grafico-movimiento"></canvas></div>
+        </div>
+      </div>
+      <div class="card resumen-semanal">
+        <h3>Resumen semanal</h3>
+        <p id="resumen-semanal-texto" class="resumen-semanal-texto muted" aria-live="polite"></p>
+        <div class="resumen-semanal-tabla-wrap">
+          <table class="resumen-semanal-tabla">
+            <thead>
+              <tr>
+                <th scope="col">Semana</th>
+                <th scope="col">Sesiones</th>
+                <th scope="col">Mano izquierda</th>
+                <th scope="col">Mano derecha</th>
+                <th scope="col">Inclinación</th>
+                <th scope="col">Movimiento</th>
+                <th scope="col">Logrados</th>
+              </tr>
+            </thead>
+            <tbody id="resumen-semanal-filas"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card historial-planes">
+        <h3>Historial del plan</h3>
+        <div id="historial-planes-lista" class="historial-planes-lista"></div>
+      </div>
+    </div>
+  </section>
+</main>
+<script>
+(() => {
+const $ = s => document.querySelector(s);
+const colorTema = variable => getComputedStyle(document.documentElement).getPropertyValue(variable).trim();
+const MODO_DEMO = typeof DEMO !== 'undefined' && DEMO && Array.isArray(DEMO.cuentas) && DEMO.cuentas.length > 0;
+let usuario = null;
+let perfil = null;
+let pacientes = [];
+let pacienteActual = null;
+let planesPaciente = [];
+let planActual = null;
+let ejerciciosPlan = [];
+let charts = {};
+let sesionesFiltro = [];
+let intentosFiltro = [];
+let cuentaDemoActualId = '';
+
+function aviso(texto, error = false) {
+  const nodo = $('#msg');
+  nodo.textContent = texto;
+  nodo.classList.toggle('err', error);
+  nodo.hidden = !texto;
+}
+
+function traducirError(mensaje) {
+  const texto = String(mensaje || '').toLowerCase();
+  if (texto.includes('email rate limit exceeded')) return 'Se enviaron demasiados correos. Espera unos minutos e inténtalo de nuevo.';
+  if (texto.includes('is invalid')) return 'El correo no es válido. Revisa que esté bien escrito.';
+  if (texto.includes('user already registered')) return 'Ya existe una cuenta con ese correo. Inicia sesión.';
+  if (texto.includes('invalid login credentials')) return 'Correo o contraseña incorrectos.';
+  if (texto.includes('email not confirmed')) return 'Debes confirmar tu correo antes de entrar.';
+  if (texto.includes('password should be at least')) return 'La contraseña debe tener al menos 6 caracteres.';
+  if (texto.includes('failed to fetch') || texto.includes('networkerror') || texto.includes('network request failed')) return 'No hay conexión. Revisa tu internet.';
+  console.error(mensaje);
+  return 'Ocurrió un problema. Inténtalo de nuevo.';
+}
+
+function mostrar(id) {
+  ['s-acceso','s-pacientes','s-detalle'].forEach(nombre => {
+    $('#' + nombre).hidden = nombre !== id;
+  });
+  $('#b-salir').classList.toggle('oculto', MODO_DEMO || id === 's-acceso');
+  $('#demo-selector').hidden = !MODO_DEMO || id === 's-acceso';
+}
+
+function cuentaDemoPorId(id) {
+  return MODO_DEMO ? DEMO.cuentas.find(cuenta => cuenta.id === id) || null : null;
+}
+
+function cuentaDemoInicial() {
+  return cuentaDemoPorId(localStorage.getItem('demo_cuenta'))
+    || cuentaDemoPorId(DEMO.inicial)
+    || DEMO.cuentas[0];
+}
+
+function iconoPerfilDemo(rol) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.8');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  const trazos = rol === 'terapeuta'
+    ? ['M9 4.5H6.5A1.5 1.5 0 0 0 5 6v13a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19V6a1.5 1.5 0 0 0-1.5-1.5H15', 'M9 4.5a3 3 0 0 1 6 0v1H9z', 'M9 11h6', 'M9 15h6']
+    : ['M8 11V6a1.5 1.5 0 0 1 3 0v4', 'M11 10V4.8a1.5 1.5 0 0 1 3 0V10', 'M14 10V6.5a1.5 1.5 0 0 1 3 0V12', 'M17 11v-1a1.5 1.5 0 0 1 3 0v4.5a5 5 0 0 1-5 5h-3.2a5 5 0 0 1-4.3-2.5l-2-3.4a1.5 1.5 0 0 1 2.5-1.6L8 14'];
+  trazos.forEach(d => {
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', d);
+    svg.append(path);
+  });
+  return svg;
+}
+
+function actualizarPerfilVisible(cuenta) {
+  const avatar = $('#demo-avatar-activo');
+  avatar.replaceChildren(iconoPerfilDemo(cuenta.rol));
+  $('#demo-titulo-activo').textContent = cuenta.etiqueta;
+  const opciones = $('#demo-opciones');
+  opciones.replaceChildren(...DEMO.cuentas.map(item => {
+    const boton = document.createElement('button');
+    const activo = item.id === cuenta.id;
+    boton.type = 'button';
+    boton.className = 'demo-opcion';
+    boton.setAttribute('role', 'menuitemradio');
+    boton.setAttribute('aria-checked', String(activo));
+    boton.tabIndex = 0;
+    const icono = document.createElement('span');
+    icono.className = `demo-avatar demo-avatar-opcion${activo ? ' activo' : ''}`;
+    icono.setAttribute('aria-hidden', 'true');
+    icono.append(iconoPerfilDemo(item.rol));
+    const textos = document.createElement('span');
+    textos.className = 'demo-opcion-textos';
+    const titulo = document.createElement('span');
+    titulo.className = 'demo-opcion-titulo';
+    titulo.textContent = item.etiqueta;
+    const detalle = document.createElement('span');
+    detalle.className = 'demo-opcion-detalle';
+    detalle.textContent = item.detalle || '';
+    textos.append(titulo, detalle);
+    const punto = document.createElement('span');
+    punto.className = 'demo-opcion-punto';
+    punto.setAttribute('aria-hidden', 'true');
+    boton.append(icono, textos, punto);
+    boton.onclick = () => seleccionarPerfilDemo(item.id);
+    return boton;
+  }));
+}
+
+function actualizarSelectorDemo() {
+  if (!MODO_DEMO || !usuario?.email) return;
+  const cuenta = DEMO.cuentas.find(item => item.email.toLowerCase() === usuario.email.toLowerCase());
+  if (!cuenta) return;
+  cuentaDemoActualId = cuenta.id;
+  localStorage.setItem('demo_cuenta', cuenta.id);
+  const selector = $('#demo-cuenta');
+  selector.replaceChildren(...DEMO.cuentas.map(item => {
+    const opcion = crearCelda('option', item.etiqueta);
+    opcion.value = item.id;
+    return opcion;
+  }));
+  selector.value = cuenta.id;
+  actualizarPerfilVisible(cuenta);
+  $('#demo-selector').hidden = false;
+}
+
+function cerrarMenuPerfilDemo(devolverFoco = false) {
+  $('#demo-perfil-menu').hidden = true;
+  $('#demo-perfil-boton').setAttribute('aria-expanded', 'false');
+  if (devolverFoco) $('#demo-perfil-boton').focus();
+}
+
+function abrirMenuPerfilDemo() {
+  const menu = $('#demo-perfil-menu');
+  if ($('#demo-perfil-boton').disabled) return;
+  const boton = $('#demo-perfil-boton').getBoundingClientRect();
+  menu.style.setProperty('--demo-menu-top', `${Math.max(12, Math.min(boton.bottom + 8, window.innerHeight - 100))}px`);
+  menu.hidden = false;
+  $('#demo-perfil-boton').setAttribute('aria-expanded', 'true');
+  const activo = menu.querySelector('[aria-checked="true"]');
+  if (activo) activo.focus();
+}
+
+function seleccionarPerfilDemo(id) {
+  const selector = $('#demo-cuenta');
+  selector.value = id;
+  cerrarMenuPerfilDemo(true);
+  selector.dispatchEvent(new Event('change'));
+}
+
+$('#demo-perfil-boton').onclick = () => {
+  if ($('#demo-perfil-menu').hidden) abrirMenuPerfilDemo();
+  else cerrarMenuPerfilDemo();
+};
+
+$('#demo-perfil-boton').onkeydown = event => {
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    abrirMenuPerfilDemo();
+  }
+};
+
+$('#demo-perfil-menu').onkeydown = event => {
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    cerrarMenuPerfilDemo(true);
+    return;
+  }
+  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' && event.key !== 'Home' && event.key !== 'End') return;
+  event.preventDefault();
+  const opciones = Array.from($('#demo-opciones').querySelectorAll('[role="menuitemradio"]'));
+  const indice = opciones.indexOf(document.activeElement);
+  const siguiente = event.key === 'Home' ? 0
+    : event.key === 'End' ? opciones.length - 1
+      : (indice + (event.key === 'ArrowDown' ? 1 : -1) + opciones.length) % opciones.length;
+  if (opciones[siguiente]) opciones[siguiente].focus();
+};
+
+document.addEventListener('pointerdown', event => {
+  if (!$('#demo-selector').contains(event.target)) cerrarMenuPerfilDemo();
+});
+
+$('#demo-selector').addEventListener('focusout', event => {
+  if (!$('#demo-selector').contains(event.relatedTarget)) cerrarMenuPerfilDemo();
+});
+
+async function cambiarCuentaDemo() {
+  const selector = $('#demo-cuenta');
+  const cuenta = cuentaDemoPorId(selector.value);
+  if (!cuenta || cuenta.id === cuentaDemoActualId) return;
+  const cuentaAnteriorId = cuentaDemoActualId;
+  selector.disabled = true;
+  $('#demo-perfil-boton').disabled = true;
+  $('#demo-perfil-boton').setAttribute('aria-busy', 'true');
+  $('#demo-spinner').hidden = false;
+  let sesionCerrada = false;
+  try {
+    const salida = await sb.auth.signOut();
+    if (salida.error) throw salida.error;
+    sesionCerrada = true;
+    usuario = null; perfil = null; pacientes = []; pacienteActual = null;
+    planesPaciente = []; planActual = null; ejerciciosPlan = [];
+    localStorage.setItem('demo_cuenta', cuenta.id);
+    const entrada = await sb.auth.signInWithPassword({ email: cuenta.email, password: cuenta.password });
+    if (entrada.error) throw entrada.error;
+    aviso('');
+    await cargarTerapeuta();
+    actualizarSelectorDemo();
+  } catch (error) {
+    aviso(traducirError(error.message), true);
+    if (sesionCerrada) {
+      document.documentElement.classList.remove('demo-pendiente');
+      $('#demo-cargando').hidden = true;
+      mostrar('s-acceso');
+    } else {
+      selector.value = cuentaAnteriorId;
+    }
+  } finally {
+    selector.disabled = false;
+    $('#demo-perfil-boton').disabled = false;
+    $('#demo-perfil-boton').setAttribute('aria-busy', 'false');
+    $('#demo-spinner').hidden = true;
+  }
+}
+
+function fechaLocal(fecha) {
+  const y = fecha.getFullYear();
+  const m = String(fecha.getMonth() + 1).padStart(2, '0');
+  const d = String(fecha.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function rangoSemana(fecha = new Date()) {
+  const inicio = new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate());
+  inicio.setDate(inicio.getDate() - ((inicio.getDay() + 6) % 7));
+  const fin = new Date(inicio);
+  fin.setDate(fin.getDate() + 6);
+  return { inicio: fechaLocal(inicio), fin: fechaLocal(fin) };
+}
+
+function crearCelda(tag, texto) {
+  const nodo = document.createElement(tag);
+  nodo.textContent = texto;
+  return nodo;
+}
+
+function formatoFecha(valor) {
+  if (!valor) return '—';
+  const fecha = new Date(/^\d{4}-\d{2}-\d{2}$/.test(valor) ? `${valor}T00:00:00` : valor);
+  return Number.isNaN(fecha.getTime()) ? '—' : fecha.toLocaleDateString('es');
+}
+
+function planActivoDe(paciente) {
+  const lista = Array.isArray(paciente.planes) ? paciente.planes : paciente.planes ? [paciente.planes] : [];
+  return lista.find(p => p.activo) || null;
+}
+
+function sesionesDeSemana(paciente) {
+  const { inicio, fin } = rangoSemana();
+  return (paciente.sesiones || []).filter(s => s.fecha >= inicio && s.fecha <= fin);
+}
+
+function renderPacientes() {
+  const tbody = $('#lista-pacientes');
+  tbody.replaceChildren();
+  $('#sin-pacientes').classList.toggle('oculto', pacientes.length > 0);
+  for (const p of pacientes) {
+    const plan = planActivoDe(p);
+    const semana = sesionesDeSemana(p);
+    const sesiones = [...(p.sesiones || [])].sort((a, b) => String(b.inicio || b.fecha).localeCompare(String(a.inicio || a.fecha)));
+    const fila = document.createElement('tr');
+    fila.className = 'seleccionable';
+    fila.tabIndex = 0;
+    fila.append(
+      crearCelda('td', p.nombre || 'Sin nombre'),
+      crearCelda('td', p.codigo || '—'),
+      crearCelda('td', p.usuario_id ? 'Sí' : 'Pendiente'),
+      crearCelda('td', plan ? `${plan.semanas} sem · ${plan.sesiones_semana}/sem` : 'Sin plan activo'),
+      crearCelda('td', plan ? `${semana.length} de ${plan.sesiones_semana}` : `${semana.length} sesiones`),
+      crearCelda('td', sesiones.length ? formatoFecha(sesiones[0].inicio || sesiones[0].fecha) : 'Sin sesiones')
+    );
+    fila.onclick = () => seleccionarPaciente(p.id);
+    fila.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); seleccionarPaciente(p.id); } };
+    tbody.append(fila);
+  }
+}
+
+async function cargarPacientes() {
+  const { data, error } = await sb.from('pacientes')
+    .select('id, nombre, codigo, usuario_id, creado, planes(id, fecha_inicio, semanas, sesiones_semana, duracion_min, activo, creado), sesiones(id, fecha, inicio, completa)')
+    .eq('terapeuta_id', usuario.id).order('creado', { ascending: false });
+  if (error) throw error;
+  pacientes = data || [];
+  renderPacientes();
+}
+
+async function seleccionarPaciente(id) {
+  pacienteActual = pacientes.find(p => p.id === id);
+  if (!pacienteActual) { aviso('No encuentro ese paciente en tu lista. Actualiza la página e inténtalo de nuevo.', true); return; }
+  $('#detalle-nombre').textContent = pacienteActual.nombre || 'Paciente';
+  $('#detalle-codigo').textContent = `Código: ${pacienteActual.codigo || '—'}`;
+  $('#detalle-vinculo').textContent = pacienteActual.usuario_id ? 'Cuenta vinculada' : 'Pendiente de vincular';
+  mostrar('s-detalle');
+  try {
+    await cargarDatosPlanSeleccionado();
+    mostrarPanel('plan');
+  } catch (error) {
+    aviso(traducirError(error.message), true);
+  }
+}
+
+async function cargarTerapeuta() {
+  const auth = await sb.auth.getSession();
+  if (auth.error) {
+    if (MODO_DEMO) throw auth.error;
+    aviso(traducirError(auth.error.message), true); mostrar('s-acceso'); return;
+  }
+  if (!auth.data.session) {
+    if (MODO_DEMO) throw new Error('No se pudo iniciar la sesión demo.');
+    mostrar('s-acceso'); return;
+  }
+  usuario = auth.data.session.user;
+  const r = await sb.from('perfiles').select('id, rol, nombre').eq('id', usuario.id).single();
+  if (r.error) {
+    if (MODO_DEMO) throw r.error;
+    aviso(traducirError(r.error.message), true); mostrar('s-acceso'); return;
+  }
+  perfil = r.data;
+  if (perfil.rol !== 'terapeuta') {
+    if (MODO_DEMO && perfil.rol === 'paciente') {
+      window.location.replace('paciente.html');
+      return;
+    }
+    if (MODO_DEMO) throw new Error('La cuenta demo no tiene un rol compatible.');
+    const salida = await sb.auth.signOut();
+    mostrar('s-acceso');
+    aviso(salida.error
+      ? `Esta página es para terapeutas. No pude cerrar la sesión: ${traducirError(salida.error.message)}`
+      : 'Esta página es para terapeutas.', true);
+    return;
+  }
+  actualizarSelectorDemo();
+  $('#saludo-terapeuta').textContent = `Mis pacientes · ${perfil.nombre || 'Terapeuta'}`;
+  try {
+    await cargarPacientes();
+    mostrar('s-pacientes');
+  } catch (error) {
+    aviso(traducirError(error.message), true);
+    mostrar('s-pacientes');
+  }
+}
+
+function validarCredenciales(email, password) {
+  if (!email) { aviso('Escribe tu correo.', true); return false; }
+  if (!password) { aviso('Escribe tu contraseña.', true); return false; }
+  if (password.length < 6) { aviso('La contraseña debe tener al menos 6 caracteres.', true); return false; }
+  return true;
+}
+
+$('#ir-registro').onclick = e => {
+  e.preventDefault(); $('#f-login').hidden = true; $('#f-registro').hidden = false; aviso('');
+};
+$('#ir-login').onclick = e => {
+  e.preventDefault(); $('#f-registro').hidden = true; $('#f-login').hidden = false; aviso('');
+};
+$('#f-login').onsubmit = e => e.preventDefault();
+$('#f-registro').onsubmit = e => e.preventDefault();
+
+$('#b-registro').onclick = async () => {
+  const nombre = $('#r-nombre').value.trim();
+  const email = $('#r-email').value.trim();
+  const password = $('#r-pass').value;
+  if (!nombre) { aviso('Escribe tu nombre.', true); return; }
+  if (!validarCredenciales(email, password)) return;
+  const { data, error } = await sb.auth.signUp({ email, password, options: { data: { nombre, rol: 'terapeuta' } } });
+  if (error) { aviso(traducirError(error.message), true); return; }
+  if (!data.session) {
+    aviso('Cuenta creada. Revisa tu correo para confirmar la cuenta y luego inicia sesión.');
+    $('#f-registro').hidden = true; $('#f-login').hidden = false;
+    return;
+  }
+  aviso('Cuenta de terapeuta creada.');
+  await cargarTerapeuta();
+};
+
+$('#b-login').onclick = async () => {
+  const email = $('#email').value.trim();
+  const password = $('#pass').value;
+  if (!validarCredenciales(email, password)) return;
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) { aviso(traducirError(error.message), true); return; }
+  await cargarTerapeuta();
+};
+
+$('#b-salir').onclick = async () => {
+  if (MODO_DEMO) return;
+  const { error } = await sb.auth.signOut();
+  if (error) { aviso(traducirError(error.message), true); return; }
+  usuario = null; perfil = null; pacientes = []; pacienteActual = null;
+  $('#f-registro').hidden = true; $('#f-login').hidden = false;
+  aviso(''); mostrar('s-acceso');
+};
+
+$('#b-nuevo').onclick = () => {
+  $('#f-nuevo').classList.remove('oculto');
+  $('#nuevo-codigo').classList.add('oculto');
+  $('#nuevo-nombre').focus();
+};
+$('#b-cancelar-nuevo').onclick = () => {
+  $('#f-nuevo').classList.add('oculto');
+  $('#nuevo-nombre').value = '';
+};
+$('#b-crear-paciente').onclick = async () => {
+  const nombre = $('#nuevo-nombre').value.trim();
+  if (!nombre) { aviso('Escribe el nombre del paciente.', true); return; }
+  const { data, error } = await sb.from('pacientes')
+    .insert({ terapeuta_id: usuario.id, nombre }).select('id, nombre, codigo, usuario_id, creado').single();
+  if (error) { aviso(traducirError(error.message), true); return; }
+  $('#nuevo-nombre').value = '';
+  $('#f-nuevo').classList.add('oculto');
+  const codigo = $('#nuevo-codigo');
+  codigo.textContent = `Paciente creado. Comparte este código con ${data.nombre}: ${data.codigo}`;
+  codigo.classList.remove('oculto');
+  aviso('Paciente creado correctamente.');
+  await cargarPacientes();
+};
+
+$('#b-volver-pacientes').onclick = async () => {
+  try { await cargarPacientes(); mostrar('s-pacientes'); }
+  catch (error) { aviso(traducirError(error.message), true); }
+};
+
+iniciarAppLocal();
+
+async function iniciarAppLocal() {
+  if (MODO_DEMO) {
+    $('#demo-cargando').hidden = false;
+    try {
+      let auth = await sb.auth.getSession();
+      if (auth.error) throw auth.error;
+      let session = auth.data.session;
+      if (session && !DEMO.cuentas.some(cuenta => cuenta.email.toLowerCase() === session.user.email?.toLowerCase())) {
+        const salida = await sb.auth.signOut();
+        if (salida.error) throw salida.error;
+        session = null;
+      }
+      if (!session) {
+        const cuenta = cuentaDemoInicial();
+        localStorage.setItem('demo_cuenta', cuenta.id);
+        const entrada = await sb.auth.signInWithPassword({ email: cuenta.email, password: cuenta.password });
+        if (entrada.error) throw entrada.error;
+      }
+      await cargarTerapeuta();
+      actualizarSelectorDemo();
+      $('#demo-cargando').hidden = true;
+      document.documentElement.classList.remove('demo-pendiente');
+    } catch (error) {
+      $('#demo-cargando').hidden = true;
+      document.documentElement.classList.remove('demo-pendiente');
+      mostrar('s-acceso');
+      aviso(traducirError(error.message), true);
+    }
+    return;
+  }
+  try { await cargarTerapeuta(); }
+  catch (error) { aviso(traducirError(error.message), true); mostrar('s-acceso'); }
+}
+
+$('#demo-cuenta').onchange = cambiarCuentaDemo;
+
+function mostrarPanel(panel) {
+  const plan = panel === 'plan';
+  $('#panel-plan').hidden = !plan;
+  $('#panel-progreso').hidden = plan;
+  $('#tab-plan').classList.toggle('sec', !plan);
+  $('#tab-progreso').classList.toggle('sec', plan);
+}
+
+function nombreEjercicio(tipo) {
+  return NOMBRE_EJ[tipo] || `Ejercicio ${tipo}`;
+}
+
+function typeDefaultMeta(tipo) {
+  if (tipo === 4) return 8;
+  if (tipo === 5) return 0.08;
+  if (tipo === 6 || tipo === 7) return 0;
+  return 2.5;
+}
+
+// Tiempos de mantener por defecto del firmware v8.2 (el formulario exige al menos 0.5 s).
+function mantenerDefectoMs(tipo) {
+  return ({ 1: 2000, 2: 2000, 3: 2000, 4: 1000, 5: 1500, 6: 1500, 7: 2000 })[tipo] || 2000;
+}
+
+function nombreDireccion(valor) {
+  const clave = String(valor ?? '').trim().toUpperCase();
+  const valores = {
+    '0':'Cualquiera', '1':'Izquierda', '2':'Derecha', '3':'Adelante', '4':'Atrás',
+    IZQ:'Izquierda', IZQUIERDA:'Izquierda', LEFT:'Izquierda',
+    DER:'Derecha', DERECHA:'Derecha', RIGHT:'Derecha',
+    ADELANTE:'Adelante', DELANTE:'Adelante', FRONT:'Adelante', FORWARD:'Adelante',
+    ATRAS:'Atrás', BACK:'Atrás', BACKWARD:'Atrás',
+  };
+  return valores[clave] || 'Sin dato';
+}
+
+function cargarFilaEjercicio(ejercicio = {}) {
+  const fila = document.createElement('div');
+  fila.className = 'ejercicio';
+  fila.dataset.tipo = String(ejercicio.tipo || 1);
+  const tipos = [
+    [1, 'Presión derecha'],
+    [2, 'Presión izquierda'],
+    [3, 'Presión ambas'],
+    [4, 'Inclinar'],
+    [5, 'Levantar/mover'],
+    [6, 'Abrazar e inclinar'],
+    [7, 'Abrazar y llevar'],
+  ];
+  const tipoWrap = document.createElement('div');
+  const tipoLabel = crearCelda('label', 'Ejercicio');
+  const tipo = document.createElement('select');
+  tipo.className = 'e-tipo tipo';
+  for (const [valor, texto] of tipos) {
+    const option = crearCelda('option', texto);
+    option.value = String(valor);
+    tipo.append(option);
+  }
+  tipo.value = String(ejercicio.tipo || 1);
+  tipoWrap.append(tipoLabel, tipo);
+
+  const unidadMeta = t => t === 4 ? '°' : t === 5 ? 'g' : 'N';
+  const etiquetaMeta = t => t === 6 || t === 7 ? 'Fuerza por lado (N)' : `Meta (${unidadMeta(t)})`;
+  const metaWrap = document.createElement('div');
+  const metaLabel = crearCelda('label', etiquetaMeta(Number(tipo.value)));
+  const meta = document.createElement('input');
+  meta.type = 'number'; meta.step = 'any'; meta.min = '0'; meta.className = 'e-meta';
+  meta.value = ejercicio.meta ?? '';
+  meta.placeholder = 'Mayor que 0';
+  metaWrap.append(metaLabel, meta);
+
+  const meta2Wrap = document.createElement('div');
+  const meta2Label = crearCelda('label', '');
+  const meta2 = document.createElement('input');
+  meta2.type = 'number'; meta2.step = 'any'; meta2.min = '0'; meta2.className = 'e-meta2';
+  meta2.value = ejercicio.meta2 ?? '';
+  meta2.placeholder = '0 = predeterminado';
+  meta2Wrap.append(meta2Label, meta2);
+
+  const direccionWrap = document.createElement('div');
+  const direccionLabel = crearCelda('label', 'Dirección');
+  const direccion = document.createElement('select');
+  direccion.className = 'e-direccion';
+  for (const [valor, texto] of [[0,'Cualquiera'],[1,'Izquierda'],[2,'Derecha'],[3,'Adelante'],[4,'Atrás']]) {
+    const option = crearCelda('option', texto);
+    option.value = String(valor);
+    direccion.append(option);
+  }
+  direccion.value = String(ejercicio.direccion ?? 0);
+  direccionWrap.append(direccionLabel, direccion);
+
+  const mantenerWrap = document.createElement('div');
+  const mantenerLabel = crearCelda('label', 'Mantener (s)');
+  const mantener = document.createElement('input');
+  mantener.type = 'number'; mantener.step = '0.1'; mantener.min = '0.5'; mantener.className = 'e-mantener';
+  mantener.value = ejercicio.mantener_ms != null ? Number(ejercicio.mantener_ms) / 1000 : '';
+  mantener.placeholder = 'Mínimo 0.5 s';
+  const mantenerError = crearCelda('small', '');
+  mantenerError.className = 'error-campo';
+  mantenerError.hidden = true;
+  mantenerWrap.append(mantenerLabel, mantener, mantenerError);
+
+  const repsWrap = document.createElement('div');
+  const repsLabel = crearCelda('label', 'Repeticiones');
+  const reps = document.createElement('input');
+  reps.type = 'number'; reps.step = '1'; reps.min = '1'; reps.className = 'e-reps';
+  reps.value = ejercicio.repeticiones ?? '';
+  repsWrap.append(repsLabel, reps);
+
+  let tipoAnterior = Number(tipo.value);
+  function actualizarCamposTipo() {
+    const t = Number(tipo.value);
+    if (etiquetaMeta(tipoAnterior) !== etiquetaMeta(t)) meta.value = '';
+    if ((tipoAnterior === 6 && t === 7) || (tipoAnterior === 7 && t === 6)) meta2.value = '';
+    fila.dataset.tipo = String(t);
+    metaLabel.textContent = etiquetaMeta(t);
+    meta2Wrap.classList.toggle('campo-inactivo', t !== 6 && t !== 7);
+    meta2Label.textContent = t === 6 ? 'Inclinación mín. (°)' : 'Movimiento mín. (g)';
+    direccionWrap.classList.toggle('campo-inactivo', t !== 4 && t !== 6);
+    meta.placeholder = t === 6 || t === 7 ? 'Mayor que 0 N' : 'Mayor que 0';
+    meta2.placeholder = t === 6 ? '0 = 8°' : '0 = 0.08 g';
+    mantener.placeholder = 'Mínimo 0.5 s';
+    if (t !== 6 && t !== 7) meta2.value = '';
+    if (t !== 4 && t !== 6) direccion.value = '0';
+    tipoAnterior = t;
+  }
+
+  const arrastre = crearCelda('button', '⠿');
+  arrastre.type = 'button'; arrastre.className = 'sec arrastre'; arrastre.title = 'Arrastrar para reordenar'; arrastre.setAttribute('aria-label', 'Arrastrar para reordenar');
+  const orden = crearCelda('span', '');
+  orden.className = 'orden-ejercicio';
+  const quitar = crearCelda('button', 'Quitar');
+  quitar.type = 'button'; quitar.className = 'danger';
+  quitar.onclick = () => { fila.remove(); actualizarOrdenEjercicios(); actualizarDuracionEstimada(); };
+
+  tipo.onchange = actualizarCamposTipo;
+  metaWrap.append(crearCelda('small', ''));
+  const metaError = metaWrap.lastElementChild;
+  metaError.className = 'error-campo';
+  metaError.hidden = true;
+
+  const acciones = document.createElement('div');
+  acciones.className = 'acciones';
+  acciones.append(quitar);
+  tipoWrap.className = 'campo-tipo';
+  metaWrap.className = 'campo-meta';
+  meta2Wrap.className = 'campo-meta2';
+  direccionWrap.className = 'campo-direccion';
+  mantenerWrap.className = 'campo-mantener';
+  repsWrap.className = 'campo-reps';
+  fila.append(arrastre, orden, tipoWrap, metaWrap, meta2Wrap, direccionWrap, mantenerWrap, repsWrap, acciones);
+  function establecerError(input, errorNodo, mensaje) {
+    errorNodo.textContent = mensaje;
+    errorNodo.hidden = !mensaje;
+    input.setAttribute('aria-invalid', String(Boolean(mensaje)));
+  }
+  function validarCampos() {
+    const valorMeta = Number(meta.value);
+    const valorMantener = Number(mantener.value);
+    const metaValida = Number.isFinite(valorMeta) && valorMeta > 0;
+    const mantenerValido = Number.isFinite(valorMantener) && valorMantener >= 0.5;
+    establecerError(meta, metaError, metaValida ? '' : 'Meta debe ser mayor que 0.');
+    establecerError(mantener, mantenerError, mantenerValido ? '' : 'Mantener debe ser de al menos 0.5 s.');
+    return metaValida && mantenerValido;
+  }
+  for (const campo of [meta, mantener]) campo.addEventListener('input', validarCampos);
+  fila.validarCampos = validarCampos;
+  fila.querySelector('.orden-ejercicio').textContent = '1';
+  actualizarCamposTipo();
+  validarCampos();
+  return fila;
+}
+
+function actualizarOrdenEjercicios() {
+  const filas = [...$('#lista-ejercicios').querySelectorAll('.ejercicio')];
+  filas.forEach((fila, i) => { fila.querySelector('.orden-ejercicio').textContent = String(i + 1); });
+}
+
+Sortable.create($('#lista-ejercicios'), {
+  handle: '.arrastre',
+  animation: 150,
+  forceFallback: true,
+  fallbackTolerance: 4,
+  ghostClass: 'ejercicio-arrastrado',
+  delay: 120,
+  delayOnTouchOnly: true,
+  touchStartThreshold: 4,
+  onEnd: actualizarOrdenEjercicios,
+});
+
+function renderEjercicios(ejercicios) {
+  const lista = $('#lista-ejercicios');
+  lista.replaceChildren();
+  for (const ejercicio of ejercicios) lista.append(cargarFilaEjercicio(ejercicio));
+  actualizarOrdenEjercicios();
+  actualizarDuracionEstimada();
+}
+
+function calcularDuracionMin(ejercicios) {
+  const segundos = ejercicios.reduce((total, ejercicio) => {
+    const tipo = Number(ejercicio.tipo);
+    const tiempoMs = Number(ejercicio.tiempo_ms);
+    const tiempoIntento = Number.isFinite(tiempoMs) && tiempoMs > 0
+      ? tiempoMs / 1000
+      : tipo >= 6 ? 15 : 10;
+    const repeticiones = Math.max(1, Number(ejercicio.repeticiones) || 1);
+    return total + repeticiones * (tiempoIntento + 15);
+  }, 60);
+  return Math.ceil(segundos / 60);
+}
+
+function actualizarDuracionEstimada() {
+  const ejercicios = [...$('#lista-ejercicios').querySelectorAll('.ejercicio')].map(fila => ({
+    tipo: Number(fila.querySelector('.e-tipo').value),
+    tiempo_ms: Math.round((Math.max(0, Number(fila.querySelector('.e-mantener').value) || 0) + TIEMPO_PARA_ALCANZAR_S) * 1000),
+    repeticiones: Math.max(1, Number(fila.querySelector('.e-reps').value) || 1),
+  }));
+  $('#duracion-estimada').textContent = `Duración aproximada por sesión: ${calcularDuracionMin(ejercicios)} min`;
+}
+
+$('#lista-ejercicios').addEventListener('input', actualizarDuracionEstimada);
+$('#lista-ejercicios').addEventListener('change', actualizarDuracionEstimada);
+
+function inicializarFormularioPlan(plan = null) {
+  $('#plan-fecha').value = plan?.fecha_inicio || hoyLocal();
+  $('#plan-semanas').value = plan?.semanas ?? 4;
+  $('#plan-sesiones').value = plan?.sesiones_semana ?? 3;
+  renderEjercicios(ejerciciosPlan);
+}
+
+async function cargarDatosPlanSeleccionado() {
+  const { data, error } = await sb.from('planes')
+    .select('id, paciente_id, fecha_inicio, semanas, sesiones_semana, duracion_min, activo, creado, plan_ejercicios(plan_id, orden, tipo, meta, mantener_ms, tiempo_ms, repeticiones, direccion, meta2)')
+    .eq('paciente_id', pacienteActual.id).order('creado', { ascending: false });
+  if (error) throw error;
+  planesPaciente = data || [];
+  planActual = planesPaciente.find(p => p.activo) || planesPaciente[0] || null;
+  ejerciciosPlan = planActual
+    ? [...(planActual.plan_ejercicios || [])]
+      .sort((a, b) => a.orden - b.orden)
+      .map(ejercicio => ({
+        ...ejercicio,
+        tiempo_ms: (Number(ejercicio.mantener_ms) || 0) + TIEMPO_PARA_ALCANZAR_S * 1000,
+      }))
+    : [];
+  inicializarFormularioPlan(planActual);
+}
+
+$('#tab-plan').onclick = () => mostrarPanel('plan');
+$('#tab-progreso').onclick = () => {
+  mostrarPanel('progreso');
+  inicializarFiltros();
+  recargarDashboard();
+};
+
+$('#b-agregar-ejercicio').onclick = () => {
+  const tipo = Number($('#nuevo-tipo').value);
+  $('#lista-ejercicios').append(cargarFilaEjercicio({
+    tipo,
+    meta: tipo === 6 || tipo === 7 ? 2 : typeDefaultMeta(tipo),
+    meta2: 0,
+    direccion: 0,
+    mantener_ms: mantenerDefectoMs(tipo),
+    repeticiones: 1,
+  }));
+  actualizarOrdenEjercicios();
+  actualizarDuracionEstimada();
+};
+
+$('#b-ejemplo').onclick = () => {
+  if (!$('#plan-fecha').value) $('#plan-fecha').value = hoyLocal();
+  $('#plan-semanas').value = 4;
+  $('#plan-sesiones').value = 3;
+  renderEjercicios(PLAN_EJEMPLO.map(e => ({ ...e })));
+};
+
+function leerPlanFormulario() {
+  const filas = [...$('#lista-ejercicios').querySelectorAll('.ejercicio')];
+  if (filas.length && !filas.map(fila => fila.validarCampos()).every(Boolean)) {
+    throw new Error('Corrige los campos señalados antes de guardar el plan.');
+  }
+
+  const fecha_inicio = $('#plan-fecha').value;
+  const semanas = Number($('#plan-semanas').value);
+  const sesiones_semana = Number($('#plan-sesiones').value);
+  if (!fecha_inicio || Number.isNaN(new Date(`${fecha_inicio}T00:00:00`).getTime())) throw new Error('Elige una fecha de inicio válida.');
+  if (!Number.isInteger(semanas) || semanas < 1) throw new Error('El número de semanas debe ser un entero mayor que cero.');
+  if (!Number.isInteger(sesiones_semana) || sesiones_semana < 1 || sesiones_semana > 7) throw new Error('Las sesiones por semana deben ser un número entero entre 1 y 7.');
+
+  if (!filas.length) throw new Error('Agrega al menos un ejercicio al plan.');
+  const plan_ejercicios = filas.map((fila, i) => {
+    const tipo = Number(fila.querySelector('.e-tipo').value);
+    const meta = Number(fila.querySelector('.e-meta').value);
+    const meta2 = Number(fila.querySelector('.e-meta2').value);
+    const direccion = Number(fila.querySelector('.e-direccion').value);
+    const mantener_s = Number(fila.querySelector('.e-mantener').value);
+    const repeticiones = Number(fila.querySelector('.e-reps').value);
+    if (!Number.isInteger(tipo) || tipo < 1 || tipo > 7) throw new Error(`El ejercicio ${i + 1} tiene un tipo no válido.`);
+    if (![meta, meta2, mantener_s].every(Number.isFinite) ||
+        [meta, meta2, mantener_s].some(valor => valor < 0)) {
+      throw new Error(`Los parámetros del ejercicio ${i + 1} deben ser cero o valores positivos.`);
+    }
+    if (!Number.isInteger(direccion) || direccion < 0 || direccion > 4) throw new Error(`La dirección del ejercicio ${i + 1} no es válida.`);
+    if (!Number.isInteger(repeticiones) || repeticiones < 1) throw new Error(`Las repeticiones del ejercicio ${i + 1} deben ser un entero mayor que cero.`);
+    return {
+      orden: i + 1,
+      tipo,
+      meta,
+      mantener_ms: Math.round(mantener_s * 1000),
+      tiempo_ms: Math.round((mantener_s + TIEMPO_PARA_ALCANZAR_S) * 1000),
+      repeticiones,
+      direccion: tipo === 4 || tipo === 6 ? direccion : 0,
+      meta2: tipo === 6 || tipo === 7 ? meta2 : 0,
+      tolerancia_ms: Math.round(TOLERANCIA_FIJA_S * 1000),
+    };
+  });
+  const duracion_min = calcularDuracionMin(plan_ejercicios);
+  return { fecha_inicio, semanas, sesiones_semana, duracion_min, plan_ejercicios };
+}
+
+function numeroPlanComparable(valor) {
+  if (valor == null || valor === '') return null;
+  const numero = Number(valor);
+  return Number.isFinite(numero) ? numero : null;
+}
+
+function normalizarPlanComparacion(plan) {
+  const filas = [...(plan.plan_ejercicios || plan.ejercicios || [])]
+    .map((ejercicio, indice) => ({ ejercicio, indice }))
+    .sort((a, b) => {
+      const ordenA = numeroPlanComparable(a.ejercicio.orden);
+      const ordenB = numeroPlanComparable(b.ejercicio.orden);
+      if (ordenA == null && ordenB == null) return a.indice - b.indice;
+      if (ordenA == null) return 1;
+      if (ordenB == null) return -1;
+      return ordenA - ordenB || a.indice - b.indice;
+    })
+    .map(({ ejercicio }) => {
+      const tipo = numeroPlanComparable(ejercicio.tipo);
+      return {
+        orden: numeroPlanComparable(ejercicio.orden),
+        tipo,
+        meta: numeroPlanComparable(ejercicio.meta),
+        mantener_ms: numeroPlanComparable(ejercicio.mantener_ms),
+        tiempo_ms: numeroPlanComparable(ejercicio.tiempo_ms),
+        repeticiones: numeroPlanComparable(ejercicio.repeticiones),
+        direccion: [4, 6].includes(tipo) ? numeroPlanComparable(ejercicio.direccion) ?? 0 : 0,
+        meta2: [6, 7].includes(tipo) ? numeroPlanComparable(ejercicio.meta2) ?? 0 : 0,
+      };
+    });
+  return {
+    fecha_inicio: plan.fecha_inicio || null,
+    semanas: numeroPlanComparable(plan.semanas),
+    sesiones_semana: numeroPlanComparable(plan.sesiones_semana),
+    duracion_min: numeroPlanComparable(plan.duracion_min),
+    plan_ejercicios: filas,
+  };
+}
+
+function planesComparablesIguales(planA, planB) {
+  if (!planA || !planB) return false;
+  const a = normalizarPlanComparacion(planA);
+  const b = normalizarPlanComparacion(planB);
+  if (a.fecha_inicio !== b.fecha_inicio ||
+      a.semanas !== b.semanas ||
+      a.sesiones_semana !== b.sesiones_semana ||
+      a.duracion_min !== b.duracion_min ||
+      a.plan_ejercicios.length !== b.plan_ejercicios.length) return false;
+  const camposEjercicio = [
+    'orden', 'tipo', 'meta', 'mantener_ms', 'tiempo_ms',
+    'repeticiones', 'direccion', 'meta2',
+  ];
+  return a.plan_ejercicios.every((ejercicio, indice) =>
+    camposEjercicio.every(campo => ejercicio[campo] === b.plan_ejercicios[indice][campo])
+  );
+}
+
+async function restaurarPlanAnterior(idAnterior, idNuevo = null) {
+  let mensaje = '';
+  if (idNuevo) {
+    const desactivar = await sb.from('planes').update({ activo: false }).eq('id', idNuevo);
+    if (desactivar.error) mensaje += ` No se pudo desactivar el plan incompleto: ${traducirError(desactivar.error.message)}`;
+  }
+  if (idAnterior) {
+    const activar = await sb.from('planes').update({ activo: true }).eq('id', idAnterior);
+    if (activar.error) mensaje += ` No se pudo restaurar el plan anterior: ${traducirError(activar.error.message)}`;
+  }
+  if (mensaje) console.error('Error al restaurar el plan:', mensaje);
+  return mensaje;
+}
+
+$('#b-guardar-plan').onclick = async () => {
+  let valores;
+  try { valores = leerPlanFormulario(); }
+  catch (error) { aviso(error.message, true); return; }
+  const anterior = planesPaciente.find(p => p.activo) || null;
+  if (anterior && planesComparablesIguales(anterior, valores)) {
+    aviso('No hay cambios en el plan');
+    return;
+  }
+  if (!window.confirm('Se guardará una nueva versión del plan. Los datos anteriores se conservan.')) return;
+  if (anterior) {
+    const desactivar = await sb.from('planes').update({ activo: false })
+      .eq('id', anterior.id).eq('paciente_id', pacienteActual.id);
+    if (desactivar.error) { aviso(traducirError(desactivar.error.message), true); return; }
+  }
+  const nuevo = await sb.from('planes').insert({
+    paciente_id: pacienteActual.id,
+    fecha_inicio: valores.fecha_inicio,
+    semanas: valores.semanas,
+    sesiones_semana: valores.sesiones_semana,
+    duracion_min: valores.duracion_min,
+    activo: true,
+  }).select('id').single();
+  if (nuevo.error) {
+    const restauracion = await restaurarPlanAnterior(anterior?.id);
+    aviso(`No se pudo crear el plan: ${traducirError(nuevo.error.message)}${restauracion}`, true);
+    return;
+  }
+  const ejercicios = await sb.from('plan_ejercicios').insert(
+    valores.plan_ejercicios.map(e => ({ ...e, plan_id: nuevo.data.id }))
+  );
+  if (ejercicios.error) {
+    const restauracion = await restaurarPlanAnterior(anterior?.id, nuevo.data.id);
+    aviso(`No se pudieron guardar los ejercicios: ${traducirError(ejercicios.error.message)}${restauracion}`, true);
+    return;
+  }
+  try {
+    await cargarDatosPlanSeleccionado();
+    await cargarPacientes();
+    pacienteActual = pacientes.find(p => p.id === pacienteActual.id) || pacienteActual;
+    aviso('Plan guardado y asignado al paciente.');
+  } catch (error) { aviso(`El plan se guardó, pero no pude actualizar la pantalla: ${traducirError(error.message)}`, true); }
+};
+
+function inicializarFiltros() {
+  if ($('#filtro-desde').value && $('#filtro-hasta').value) return;
+  const fin = new Date();
+  const inicio = new Date(fin);
+  inicio.setDate(inicio.getDate() - 27);
+  $('#filtro-desde').value = fechaLocal(inicio);
+  $('#filtro-hasta').value = fechaLocal(fin);
+}
+
+function destruirGraficos() {
+  for (const chart of Object.values(charts)) chart.destroy();
+  charts = {};
+}
+
+function crearGrafico(clave, id, configuracion) {
+  if (charts[clave]) charts[clave].destroy();
+  const canvas = $(`#${id}`);
+  charts[clave] = new Chart(canvas, configuracion);
+}
+
+function fechaInicioTratamiento() {
+  return planesPaciente
+    .map(plan => plan.fecha_inicio)
+    .filter(Boolean)
+    .sort((a, b) => String(a).localeCompare(String(b)))[0] || null;
+}
+
+function sesionesPorSemanaPlan(desde, hasta) {
+  const hoy = fechaLocal(new Date());
+  const hastaTratamiento = hasta < hoy ? hasta : hoy;
+  if (desde > hastaTratamiento) return [];
+  const inicioTratamiento = fechaInicioTratamiento();
+  const planesCreados = [...planesPaciente]
+    .filter(plan => plan.creado && Number.isFinite(new Date(plan.creado).getTime()))
+    .sort((a, b) => new Date(a.creado) - new Date(b.creado));
+  const limite = new Date(`${hastaTratamiento}T00:00:00`);
+  let inicio = inicioTratamiento
+    ? new Date(`${inicioTratamiento}T00:00:00`)
+    : new Date(`${desde}T00:00:00`);
+  if (!inicioTratamiento) inicio.setDate(inicio.getDate() - ((inicio.getDay() + 6) % 7));
+  const semanas = [];
+  let semanaNumero = 1;
+  while (inicio <= limite) {
+    const fin = new Date(inicio);
+    fin.setDate(fin.getDate() + 6);
+    const inicioIso = fechaLocal(inicio), finIso = fechaLocal(fin);
+    const finSemana = new Date(fin);
+    finSemana.setHours(23, 59, 59, 999);
+    let planVigente = null;
+    for (const plan of planesCreados) {
+      if (new Date(plan.creado) > finSemana) break;
+      planVigente = plan;
+    }
+    const planActualizado = planesCreados.some((plan, indice) => {
+      if (indice === 0) return false;
+      const creado = new Date(plan.creado);
+      return creado >= inicio && creado <= finSemana;
+    });
+    if (finIso >= desde && inicioIso <= hastaTratamiento) {
+      const sesiones = sesionesFiltro.filter(s =>
+        s.fecha >= inicioIso && s.fecha <= finIso && s.fecha <= hastaTratamiento
+      );
+      const sesionesProgramadas = Number(planVigente?.sesiones_semana);
+      semanas.push({
+        etiqueta: `Semana ${semanaNumero}`,
+        inicio: inicioIso,
+        fin: finIso,
+        actual: inicioIso <= hoy && hoy <= finIso,
+        sesiones,
+        hechas: sesiones.filter(s => s.completa).length,
+        incompletas: sesiones.filter(s => !s.completa).length,
+        programadas: Number.isFinite(sesionesProgramadas) ? sesionesProgramadas : 0,
+        plan: planVigente,
+        planActualizado,
+      });
+    }
+    inicio.setDate(inicio.getDate() + 7);
+    semanaNumero++;
+  }
+  return semanas;
+}
+
+function graficarAdherencia(semanas) {
+  crearGrafico('adherencia', 'grafico-adherencia', {
+    type: 'bar',
+    data: {
+      labels: semanas.map(s => s.etiqueta),
+      datasets: [
+        { label: 'Hechas', data: semanas.map(s => s.hechas), backgroundColor: colorTema('--exito'), stack: 'real' },
+        { label: 'Incompletas', data: semanas.map(s => s.incompletas), backgroundColor: colorTema('--aviso'), stack: 'real' },
+        { label: 'Programadas', data: semanas.map(s => s.programadas), backgroundColor: colorTema('--texto-suave') },
+      ],
+    },
+    options: { responsive:true, maintainAspectRatio:false, scales:{ x:{ stacked:true }, y:{ beginAtZero:true, ticks:{ precision:0 } } } },
+  });
+}
+
+function valoresPico(filas, campo) {
+  return filas
+    .filter(r => r[campo] != null)
+    .map(r => Number(r[campo]))
+    .filter(valor => Number.isFinite(valor) && valor > 0);
+}
+
+function promedioPico(filas, campo) {
+  const valores = valoresPico(filas, campo);
+  return valores.length ? valores.reduce((total, valor) => total + valor, 0) / valores.length : null;
+}
+
+function maximoPico(filas, campo) {
+  const valores = valoresPico(filas, campo);
+  return valores.length ? Math.max(...valores) : null;
+}
+
+function formatoNumero(valor) {
+  const numero = Math.round(Number(valor) * 10) / 10;
+  return Number.isFinite(numero) ? String(numero) : '—';
+}
+
+function graficarEvolucion(sesiones) {
+  const sesionesCronologicas = [...sesiones].sort((a, b) =>
+    String(a.fecha).localeCompare(String(b.fecha))
+    || String(a.inicio || '').localeCompare(String(b.inicio || ''))
+  );
+  const labels = sesionesCronologicas.map((_, i) => `Sesión ${i + 1}`);
+  const fechasSesiones = sesionesCronologicas.map(s => {
+    const fecha = new Date(`${s.fecha}T00:00:00`);
+    return Number.isNaN(fecha.getTime())
+      ? '—'
+      : fecha.toLocaleDateString('es', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  });
+  const tituloTooltip = items => {
+    const indice = items[0]?.dataIndex;
+    return indice == null ? '' : `${labels[indice]} · ${fechasSesiones[indice]}`;
+  };
+  const filtrarNulosTooltip = item => item.parsed.y != null;
+  const porSesion = sesionesCronologicas.map(s => intentosFiltro.filter(r => r.sesion_id === s.id));
+  const fuerza = porSesion.map(lista => {
+    const presion = lista.filter(r => [1,2,3].includes(Number(r.tipo)));
+    const manoIzquierda = presion.filter(r => [2,3].includes(Number(r.tipo)));
+    const manoDerecha = presion.filter(r => [1,3].includes(Number(r.tipo)));
+    const metas = presion.map(r => {
+      const meta = Number(r.meta);
+      return r.meta != null && Number.isFinite(meta) ? meta : null;
+    }).filter(Number.isFinite);
+    return {
+      izquierda: promedioPico(manoIzquierda, 'pico_izq'),
+      maxIzquierda: maximoPico(manoIzquierda, 'pico_izq'),
+      derecha: promedioPico(manoDerecha, 'pico_der'),
+      maxDerecha: maximoPico(manoDerecha, 'pico_der'),
+      meta: metas.length ? Math.max(...metas) : null,
+    };
+  });
+  crearGrafico('fuerza', 'grafico-fuerza', {
+    type:'line',
+    data:{ labels, datasets:[
+      { label:'Mano izquierda', data:fuerza.map(x=>x.izquierda ?? null), borderColor:colorTema('--principal'), backgroundColor:colorTema('--principal'), spanGaps:true },
+      { label:'Mano derecha', data:fuerza.map(x=>x.derecha ?? null), borderColor:colorTema('--exito'), backgroundColor:colorTema('--exito'), spanGaps:true },
+      { label:'Meta', data:fuerza.map(x=>x.meta ?? null), borderColor:colorTema('--acento-oscuro'), backgroundColor:colorTema('--acento-oscuro'), borderDash:[6,5], pointRadius:0, pointHoverRadius:0, pointHitRadius:0, spanGaps:true },
+    ]},
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      interaction:{ mode:'index', intersect:false },
+      plugins:{
+        legend:{ display:true, position:'top' },
+        tooltip:{
+          filter:item => item.dataset.label !== 'Meta' && filtrarNulosTooltip(item),
+          callbacks:{
+            title:tituloTooltip,
+            label(context) {
+              const punto = fuerza[context.dataIndex];
+              if (context.datasetIndex === 0) return `Promedio: ${formatoNumero(punto.izquierda)} N · Máximo: ${formatoNumero(punto.maxIzquierda)} N`;
+              return `Promedio: ${formatoNumero(punto.derecha)} N · Máximo: ${formatoNumero(punto.maxDerecha)} N`;
+            },
+          },
+        },
+      },
+      scales:{ y:{ beginAtZero:true, title:{display:true,text:'N'} } },
+    },
+  });
+
+  const angulos = porSesion.map(lista => {
+    const valores = lista.filter(r=>[4,6].includes(Number(r.tipo))).map(r=>Number(r.angulo_max)).filter(Number.isFinite);
+    return valores.length ? Math.max(...valores) : null;
+  });
+  crearGrafico('angulo', 'grafico-angulo', {
+    type:'line',
+    data:{ labels, datasets:[{ label:'Ángulo máximo', data:angulos, borderColor:colorTema('--principal-oscuro'), backgroundColor:colorTema('--principal-oscuro'), spanGaps:true }] },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      interaction:{ mode:'index', intersect:false },
+      plugins:{ tooltip:{ filter:filtrarNulosTooltip, callbacks:{
+        title:tituloTooltip,
+        label(context) { return `${context.dataset.label}: ${formatoNumero(context.parsed.y)} °`; },
+      } } },
+      scales:{ y:{ beginAtZero:true, title:{display:true,text:'Grados'} } },
+    },
+  });
+
+  const movimiento = porSesion.map(lista => {
+    const valores = lista.filter(r=>[5,7].includes(Number(r.tipo))).map(r=>Number(r.movimiento_ms) / 1000).filter(Number.isFinite);
+    return valores.length ? Math.max(...valores) : null;
+  });
+  crearGrafico('movimiento', 'grafico-movimiento', {
+    type:'line',
+    data:{ labels, datasets:[{ label:'Tiempo en movimiento', data:movimiento, borderColor:colorTema('--acento-oscuro'), backgroundColor:colorTema('--acento-oscuro'), spanGaps:true }] },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      interaction:{ mode:'index', intersect:false },
+      plugins:{ tooltip:{ filter:filtrarNulosTooltip, callbacks:{
+        title:tituloTooltip,
+        label(context) { return `${context.dataset.label}: ${formatoNumero(context.parsed.y)} s`; },
+      } } },
+      scales:{ y:{ beginAtZero:true, title:{display:true,text:'Segundos'} } },
+    },
+  });
+}
+
+function promedioCampo(filas, campo, escala = 1) {
+  const valores = filas
+    .filter(fila => fila[campo] != null)
+    .map(fila => Number(fila[campo]))
+    .filter(Number.isFinite);
+  return valores.length
+    ? valores.reduce((total, valor) => total + valor, 0) / valores.length / escala
+    : null;
+}
+
+function diaMes(fechaIso) {
+  return `${fechaIso.slice(8, 10)}/${fechaIso.slice(5, 7)}`;
+}
+
+function construirResumenSemanal(semanasTratamiento) {
+  const resumen = semanasTratamiento.map(semana => {
+    const idsSesiones = new Set(semana.sesiones.map(sesion => sesion.id));
+    const intentos = intentosFiltro.filter(intento => idsSesiones.has(intento.sesion_id));
+    const presionIzquierda = intentos.filter(intento => [2, 3].includes(Number(intento.tipo)));
+    const presionDerecha = intentos.filter(intento => [1, 3].includes(Number(intento.tipo)));
+    const inclinaciones = intentos.filter(intento => Number(intento.tipo) === 4);
+    const movimientos = intentos.filter(intento => Number(intento.tipo) === 5);
+    const metricas = {
+      sesiones: semana.sesiones.length ? semana.hechas : null,
+      izquierda: promedioCampo(presionIzquierda, 'pico_izq'),
+      derecha: promedioCampo(presionDerecha, 'pico_der'),
+      inclinacion: promedioCampo(inclinaciones, 'angulo_max'),
+      movimiento: promedioCampo(movimientos, 'movimiento_ms', 1000),
+      logrados: intentos.length
+        ? intentos.filter(intento => intento.completado).length / intentos.length * 100
+        : null,
+    };
+    return {
+      ...semana,
+      sesionesProgramadas: semana.plan ? semana.programadas : null,
+      metricas,
+    };
+  });
+  return resumen.map((semana, indice) => ({
+    ...semana,
+    anterior: resumen[indice - 1] || null,
+  }));
+}
+
+function compararMetricaSemanal(actual, anterior, clave) {
+  const valorActual = actual.metricas[clave];
+  const valorAnterior = anterior?.metricas[clave];
+  if (valorActual == null || valorAnterior == null) return null;
+  const diferencia = valorActual - valorAnterior;
+  const cambioRelativo = valorAnterior === 0
+    ? (diferencia === 0 ? 0 : Math.sign(diferencia) * Infinity)
+    : diferencia / Math.abs(valorAnterior) * 100;
+  const estado = cambioRelativo > 5 ? 'mejora'
+    : cambioRelativo < -5 ? 'disminucion'
+      : 'igual';
+  if (estado === 'igual') return { estado, texto: '= igual' };
+  const flecha = estado === 'mejora' ? '▲' : '▼';
+  const signo = diferencia > 0 ? '+' : '−';
+  const magnitud = clave === 'sesiones'
+    ? String(Math.round(Math.abs(diferencia)))
+    : formatoNumero(Math.abs(diferencia));
+  const unidad = clave === 'izquierda' || clave === 'derecha' ? ' N'
+    : clave === 'inclinacion' ? '°'
+      : clave === 'movimiento' ? ' s'
+        : clave === 'logrados' ? ' p.p.'
+          : '';
+  return { estado, texto: `${flecha} ${signo}${magnitud}${unidad}` };
+}
+
+function valorMetricaSemanal(semana, clave) {
+  const valor = semana.metricas[clave];
+  if (valor == null) return '—';
+  if (clave === 'sesiones') {
+    return semana.sesionesProgramadas == null
+      ? `${valor} ${valor === 1 ? 'sesión' : 'sesiones'}`
+      : `${valor} de ${semana.sesionesProgramadas}`;
+  }
+  if (clave === 'logrados') return `${formatoNumero(valor)}%`;
+  const unidad = clave === 'izquierda' || clave === 'derecha' ? ' N'
+    : clave === 'inclinacion' ? '°'
+      : clave === 'movimiento' ? ' s'
+        : '';
+  return `${formatoNumero(valor)}${unidad}`;
+}
+
+function crearCeldaResumenSemanal(semana, clave) {
+  const celda = document.createElement('td');
+  const valor = document.createElement('span');
+  valor.className = 'resumen-semanal__valor';
+  valor.textContent = semana.sesiones.length === 0 && clave === 'sesiones'
+    ? 'Sin sesiones'
+    : valorMetricaSemanal(semana, clave);
+  celda.append(valor);
+  const comparacion = semana.sesiones.length
+    ? compararMetricaSemanal(semana, semana.anterior, clave)
+    : null;
+  if (comparacion) {
+    const detalle = document.createElement('small');
+    detalle.className = `resumen-semanal__comparacion comparacion-${comparacion.estado}`;
+    detalle.textContent = comparacion.texto;
+    celda.append(detalle);
+  }
+  if (clave === 'sesiones' && semana.incompletas > 0) {
+    const detalle = document.createElement('small');
+    detalle.className = 'resumen-semanal__detalle';
+    detalle.textContent = `(${semana.incompletas} ${semana.incompletas === 1 ? 'incompleta' : 'incompletas'})`;
+    celda.append(detalle);
+  }
+  return celda;
+}
+
+function textoResumenSemanal(semanas) {
+  let indiceActual = semanas.length - 1;
+  while (indiceActual >= 0 && semanas[indiceActual].sesiones.length === 0) indiceActual--;
+  if (indiceActual < 0) return 'No hay sesiones en el período seleccionado.';
+  const semana = semanas[indiceActual];
+  if (!semana.anterior?.sesiones.length) return 'Primera semana de seguimiento.';
+  const nombres = {
+    sesiones: 'sesiones',
+    izquierda: 'mano izquierda',
+    derecha: 'mano derecha',
+    inclinacion: 'inclinación',
+    movimiento: 'movimiento',
+    logrados: 'logrados',
+  };
+  const grupos = { mejora: [], disminucion: [], igual: [] };
+  for (const [clave, nombre] of Object.entries(nombres)) {
+    const comparacion = compararMetricaSemanal(semana, semana.anterior, clave);
+    if (comparacion) grupos[comparacion.estado].push(nombre);
+  }
+  const partes = [];
+  if (grupos.mejora.length) partes.push(`Esta semana mejoró en: ${grupos.mejora.join(', ')}.`);
+  if (grupos.disminucion.length) {
+    partes.push(`${grupos.mejora.length ? 'Empeoró' : 'Esta semana empeoró'} en: ${grupos.disminucion.join(', ')}.`);
+  }
+  if (grupos.igual.length) {
+    partes.push(`${grupos.mejora.length || grupos.disminucion.length ? 'Se mantuvo' : 'Esta semana se mantuvo'} en: ${grupos.igual.join(', ')}.`);
+  }
+  return partes.join(' ') || 'Primera semana de seguimiento.';
+}
+
+function renderResumenSemanal(semanasTratamiento) {
+  const semanas = construirResumenSemanal(semanasTratamiento);
+  $('#resumen-semanal-texto').textContent = textoResumenSemanal(semanas);
+  const cuerpo = $('#resumen-semanal-filas');
+  cuerpo.replaceChildren();
+  for (const semana of [...semanas].reverse()) {
+    const fila = document.createElement('tr');
+    fila.classList.toggle('resumen-semanal-actual', semana.actual);
+    const celdaSemana = document.createElement('td');
+    const nombreSemana = document.createElement('span');
+    nombreSemana.className = 'resumen-semanal__valor';
+    nombreSemana.textContent = semana.etiqueta;
+    const rango = document.createElement('small');
+    rango.className = 'resumen-semanal__detalle';
+    rango.textContent = `${diaMes(semana.inicio)} – ${diaMes(semana.fin)}`;
+    celdaSemana.append(nombreSemana, rango);
+    if (semana.planActualizado) {
+      const actualizado = document.createElement('small');
+      actualizado.className = 'resumen-semanal__plan-actualizado';
+      actualizado.textContent = 'Plan actualizado';
+      celdaSemana.append(actualizado);
+    }
+    fila.append(celdaSemana);
+    for (const clave of ['sesiones', 'izquierda', 'derecha', 'inclinacion', 'movimiento', 'logrados']) {
+      fila.append(crearCeldaResumenSemanal(semana, clave));
+    }
+    cuerpo.append(fila);
+  }
+  renderHistorialPlanes();
+}
+
+function nombreEjercicioHistorial(tipo) {
+  const nombres = {
+    1: 'Mano derecha',
+    2: 'Mano izquierda',
+    3: 'Ambas manos',
+    4: 'Inclinar',
+    5: 'Levantar y mover',
+    6: 'Abrazar e inclinar',
+    7: 'Abrazar y llevar',
+  };
+  return nombres[tipo] || nombreEjercicio(tipo);
+}
+
+function fechaPlanHistorial(valor, incluirHora = false) {
+  const texto = String(valor || '');
+  const fecha = /^\d{4}-\d{2}-\d{2}$/.test(texto)
+    ? new Date(`${texto}T00:00:00`)
+    : new Date(texto);
+  if (Number.isNaN(fecha.getTime())) return 'Fecha desconocida';
+  const dosDigitos = numero => String(numero).padStart(2, '0');
+  const fechaTexto = `${dosDigitos(fecha.getDate())}/${dosDigitos(fecha.getMonth() + 1)}/${fecha.getFullYear()}`;
+  return incluirHora
+    ? `${fechaTexto} ${dosDigitos(fecha.getHours())}:${dosDigitos(fecha.getMinutes())}`
+    : fechaTexto;
+}
+
+function unidadMetaHistorial(tipo, campo = 'meta') {
+  // meta: 4 grados, 5 g, resto N (en 6 y 7 es la fuerza del abrazo). meta2: 6 grados, 7 g.
+  if (campo === 'meta2') return tipo === 6 ? '°' : 'g';
+  return tipo === 4 ? '°' : tipo === 5 ? 'g' : 'N';
+}
+
+function formatoMetaHistorial(tipo, valor, campo = 'meta') {
+  return valor == null ? '—' : `${formatoNumero(valor)} ${unidadMetaHistorial(tipo, campo)}`;
+}
+
+function formatoSegundosHistorial(milisegundos) {
+  return milisegundos == null ? '—' : `${formatoNumero(milisegundos / 1000)} s`;
+}
+
+function indexarEjerciciosHistorial(ejercicios) {
+  const ocurrencias = new Map();
+  return ejercicios.map(ejercicio => {
+    const tipo = ejercicio.tipo;
+    const ocurrencia = (ocurrencias.get(tipo) || 0) + 1;
+    ocurrencias.set(tipo, ocurrencia);
+    return { clave: `${tipo}:${ocurrencia}`, ejercicio };
+  });
+}
+
+function detalleEjercicioNuevoHistorial(ejercicio) {
+  const partes = [
+    `meta ${formatoMetaHistorial(ejercicio.tipo, ejercicio.meta)}`,
+    `mantener ${formatoSegundosHistorial(ejercicio.mantener_ms)}`,
+    `${ejercicio.repeticiones ?? '—'} repeticiones`,
+  ];
+  if ([6, 7].includes(ejercicio.tipo)) {
+    const etiqueta = ejercicio.tipo === 6 ? 'inclinación mín.' : 'movimiento mín.';
+    partes.push(`${etiqueta} ${formatoMetaHistorial(ejercicio.tipo, ejercicio.meta2, 'meta2')}`);
+  }
+  if ([4, 6].includes(ejercicio.tipo)) partes.push(nombreDireccion(ejercicio.direccion));
+  return `${nombreEjercicioHistorial(ejercicio.tipo)} (${partes.join(', ')})`;
+}
+
+function generarCambiosPlan(anterior, actual) {
+  const antes = normalizarPlanComparacion(anterior);
+  const despues = normalizarPlanComparacion(actual);
+  const cambios = [];
+  const agregarCambio = (etiqueta, valorAntes, valorDespues, formato = valor => String(valor ?? '—')) => {
+    if (valorAntes !== valorDespues) {
+      cambios.push(`${etiqueta}: ${formato(valorAntes)} → ${formato(valorDespues)}`);
+    }
+  };
+
+  agregarCambio('Fecha de inicio', antes.fecha_inicio, despues.fecha_inicio,
+    valor => fechaPlanHistorial(valor));
+  agregarCambio('Semanas', antes.semanas, despues.semanas);
+  agregarCambio('Sesiones por semana', antes.sesiones_semana, despues.sesiones_semana);
+  agregarCambio('Duración estimada', antes.duracion_min, despues.duracion_min,
+    valor => valor == null ? '—' : `${formatoNumero(valor)} min`);
+
+  const ejerciciosAntes = indexarEjerciciosHistorial(antes.plan_ejercicios);
+  const ejerciciosDespues = indexarEjerciciosHistorial(despues.plan_ejercicios);
+  const mapaAntes = new Map(ejerciciosAntes.map(item => [item.clave, item.ejercicio]));
+  const mapaDespues = new Map(ejerciciosDespues.map(item => [item.clave, item.ejercicio]));
+  const formatoOrden = valor => valor == null ? '—' : String(valor);
+  for (const { clave, ejercicio } of ejerciciosAntes) {
+    const nuevo = mapaDespues.get(clave);
+    if (!nuevo) {
+      cambios.push(`Se quitó: ${nombreEjercicioHistorial(ejercicio.tipo)}`);
+      continue;
+    }
+    const nombre = nombreEjercicioHistorial(ejercicio.tipo);
+    agregarCambio(`${nombre}: orden`, ejercicio.orden, nuevo.orden, formatoOrden);
+    agregarCambio(`${nombre}: meta`,
+      ejercicio.meta, nuevo.meta,
+      valor => formatoMetaHistorial(ejercicio.tipo, valor));
+    agregarCambio(`${nombre}: mantener`,
+      ejercicio.mantener_ms, nuevo.mantener_ms, formatoSegundosHistorial);
+    agregarCambio(`${nombre}: máximo`,
+      ejercicio.tiempo_ms, nuevo.tiempo_ms, formatoSegundosHistorial);
+    agregarCambio(`${nombre}: repeticiones`, ejercicio.repeticiones, nuevo.repeticiones);
+    if ([4, 6].includes(ejercicio.tipo)) {
+      agregarCambio(`${nombre}: dirección`, ejercicio.direccion, nuevo.direccion,
+        valor => nombreDireccion(valor));
+    }
+    if ([6, 7].includes(ejercicio.tipo)) {
+      const etiqueta = ejercicio.tipo === 6 ? 'inclinación mín.' : 'movimiento mín.';
+      agregarCambio(`${nombre}: ${etiqueta}`, ejercicio.meta2, nuevo.meta2,
+        valor => formatoMetaHistorial(ejercicio.tipo, valor, 'meta2'));
+    }
+  }
+  for (const { clave, ejercicio } of ejerciciosDespues) {
+    if (!mapaAntes.has(clave)) {
+      cambios.push(`Se agregó: ${detalleEjercicioNuevoHistorial(ejercicio)}`);
+    }
+  }
+  return cambios;
+}
+
+function resumenCambiosPlan(cambios) {
+  if (!cambios.length) return 'Sin cambios respecto a versiones anteriores';
+  const visibles = cambios.slice(0, 2).join(' · ');
+  return cambios.length > 2 ? `${visibles} · +${cambios.length - 2} cambios` : visibles;
+}
+
+function crearListaEjerciciosHistorial(plan) {
+  const lista = document.createElement('ul');
+  lista.className = 'historial-plan-ejercicios';
+  const ejercicios = normalizarPlanComparacion(plan).plan_ejercicios;
+  if (!ejercicios.length) {
+    const vacio = document.createElement('li');
+    vacio.textContent = 'Sin ejercicios registrados.';
+    lista.append(vacio);
+    return lista;
+  }
+  for (const ejercicio of ejercicios) {
+    const fila = document.createElement('li');
+    const partes = [
+      `Meta: ${formatoMetaHistorial(ejercicio.tipo, ejercicio.meta)}`,
+      `Mantener: ${formatoSegundosHistorial(ejercicio.mantener_ms)}`,
+      `Máximo: ${formatoSegundosHistorial(ejercicio.tiempo_ms)}`,
+      `Repeticiones: ${ejercicio.repeticiones ?? '—'}`,
+    ];
+    if ([6, 7].includes(ejercicio.tipo)) {
+      const etiqueta = ejercicio.tipo === 6 ? 'Inclinación mín.' : 'Movimiento mín.';
+      partes.push(`${etiqueta}: ${formatoMetaHistorial(ejercicio.tipo, ejercicio.meta2, 'meta2')}`);
+    }
+    if ([4, 6].includes(ejercicio.tipo)) partes.push(`Dirección: ${nombreDireccion(ejercicio.direccion)}`);
+    fila.textContent = `${ejercicio.orden ?? '—'}. ${nombreEjercicioHistorial(ejercicio.tipo)} · ${partes.join(' · ')}`;
+    lista.append(fila);
+  }
+  return lista;
+}
+
+function renderHistorialPlanes() {
+  const contenedor = $('#historial-planes-lista');
+  contenedor.replaceChildren();
+  const versiones = [...planesPaciente].sort((a, b) => new Date(a.creado) - new Date(b.creado));
+  if (!versiones.length) {
+    const vacio = document.createElement('p');
+    vacio.className = 'muted';
+    vacio.textContent = 'Este paciente aún no tiene versiones del plan.';
+    contenedor.append(vacio);
+    return;
+  }
+
+  const planActualHistorial = versiones.find(plan => plan.activo) || versiones[versiones.length - 1];
+  const versionesVisibles = [];
+  for (const version of versiones) {
+    const anterior = versionesVisibles[versionesVisibles.length - 1];
+    if (anterior && planesComparablesIguales(anterior, version)) {
+      if (version === planActualHistorial) versionesVisibles[versionesVisibles.length - 1] = version;
+      continue;
+    }
+    versionesVisibles.push(version);
+  }
+
+  for (let indice = versionesVisibles.length - 1; indice >= 0; indice--) {
+    const plan = versionesVisibles[indice];
+    const esActual = plan === planActualHistorial;
+    const esInicial = plan === versiones[0];
+    const anterior = versionesVisibles[indice - 1] || null;
+    const cambios = anterior ? generarCambiosPlan(anterior, plan) : [];
+    const resumen = esInicial ? 'Plan inicial' : resumenCambiosPlan(cambios);
+    const version = document.createElement(esActual ? 'article' : 'details');
+    version.className = `historial-plan-version${esActual ? ' actual' : ''}`;
+
+    const cabecera = document.createElement(esActual ? 'div' : 'summary');
+    cabecera.className = 'historial-plan-cabecera';
+    const fecha = document.createElement('strong');
+    fecha.className = 'historial-plan-fecha';
+    fecha.textContent = fechaPlanHistorial(plan.creado, true);
+    const textoResumen = document.createElement('span');
+    textoResumen.className = 'historial-plan-resumen';
+    textoResumen.textContent = resumen;
+    cabecera.append(fecha, textoResumen);
+    if (esActual) {
+      const actual = document.createElement('span');
+      actual.className = 'historial-plan-actual';
+      actual.textContent = 'Actual';
+      cabecera.append(actual);
+    }
+
+    const contenido = document.createElement('div');
+    contenido.className = 'historial-plan-contenido';
+    if (esInicial) {
+      const detalleInicial = document.createElement('p');
+      detalleInicial.className = 'historial-plan-detalle';
+      detalleInicial.textContent = `Inicio: ${fechaPlanHistorial(plan.fecha_inicio)} · ${plan.semanas} semanas · ${plan.sesiones_semana} sesiones por semana · ${formatoNumero(plan.duracion_min)} min`;
+      contenido.append(detalleInicial, crearListaEjerciciosHistorial(plan));
+    } else {
+      const listaCambios = document.createElement('ul');
+      listaCambios.className = 'historial-plan-cambios';
+      for (const cambio of cambios) {
+        const filaCambio = document.createElement('li');
+        filaCambio.textContent = cambio;
+        listaCambios.append(filaCambio);
+      }
+      if (!cambios.length) {
+        const sinCambios = document.createElement('p');
+        sinCambios.className = 'historial-plan-detalle';
+        sinCambios.textContent = 'Sin cambios respecto a versiones anteriores.';
+        contenido.append(sinCambios);
+      } else {
+        contenido.append(listaCambios);
+      }
+      if (esActual) contenido.append(crearListaEjerciciosHistorial(plan));
+    }
+    version.append(cabecera, contenido);
+    contenedor.append(version);
+  }
+}
+
+async function cargarDashboard() {
+  const desde = $('#filtro-desde').value;
+  const hasta = $('#filtro-hasta').value;
+  if (!desde || !hasta || desde > hasta) throw new Error('Elige un rango de fechas válido.');
+  const sesiones = await sb.from('sesiones').select('id, paciente_id, plan_id, fecha, inicio, duracion_s, completa')
+    .eq('paciente_id', pacienteActual.id).gte('fecha', desde).lte('fecha', hasta)
+    .order('fecha').order('inicio');
+  if (sesiones.error) throw sesiones.error;
+  sesionesFiltro = sesiones.data || [];
+  const ids = sesionesFiltro.map(s => s.id);
+  if (ids.length) {
+    const intentos = await sb.from('intentos')
+        .select('sesion_id, tipo, repeticion, intentos, completado, meta, pico_izq, pico_der, mantenido_ms, angulo_max, direccion, pico_g, movimiento_ms, soltadas')
+      .in('sesion_id', ids);
+    if (intentos.error) throw intentos.error;
+    intentosFiltro = intentos.data || [];
+  } else intentosFiltro = [];
+
+  const semanas = sesionesPorSemanaPlan(desde, hasta);
+  const programadas = semanas.reduce((total, s) => total + s.programadas, 0);
+  const hechas = semanas.reduce((total, s) => total + s.hechas, 0);
+  const incompletas = sesionesFiltro.filter(s => !s.completa).length;
+  $('#porcentaje-adherencia').textContent = programadas ? `${Math.round(hechas / programadas * 100)}%` : '—';
+  $('#detalle-adherencia').textContent = programadas ? `${hechas} de ${programadas} sesiones programadas completadas` : 'No hay semanas del plan en este período';
+  $('#total-sesiones').textContent = String(sesionesFiltro.length);
+  $('#total-incompletas').textContent = String(incompletas);
+  const duraciones = sesionesFiltro
+    .filter(s => s.duracion_s != null)
+    .map(s => Number(s.duracion_s))
+    .filter(duracion => Number.isFinite(duracion) && duracion >= 0);
+  $('#duracion-promedio').textContent = duraciones.length
+    ? `${(duraciones.reduce((total, segundos) => total + segundos, 0) / duraciones.length / 60).toLocaleString('es', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} min`
+    : 'Sin sesiones';
+  $('#duracion-estimada-dashboard').textContent = planActual?.duracion_min != null
+    ? `Estimación del plan: ${planActual.duracion_min} min`
+    : 'Estimación del plan: —';
+
+  destruirGraficos();
+  if (typeof Chart === 'undefined') throw new Error('No se pudo cargar Chart.js. Revisa tu conexión a internet e inténtalo de nuevo.');
+  graficarAdherencia(semanas);
+  graficarEvolucion(sesionesFiltro);
+  renderResumenSemanal(semanas);
+}
+
+function validarRangoDashboard() {
+  const desde = $('#filtro-desde').value;
+  const hasta = $('#filtro-hasta').value;
+  if (!desde || !hasta) { aviso('Selecciona ambas fechas para consultar el progreso.', true); return false; }
+  if (desde > hasta) { aviso('La fecha "Desde" no puede ser posterior a la fecha "Hasta".', true); return false; }
+  return true;
+}
+
+async function recargarDashboard() {
+  if (!validarRangoDashboard()) return;
+  aviso('');
+  $('#cargando-progreso').hidden = false;
+  try {
+    await cargarDashboard();
+  } catch (error) {
+    aviso(traducirError(error.message), true);
+  } finally {
+    $('#cargando-progreso').hidden = true;
+  }
+}
+
+$('#filtro-desde').addEventListener('change', recargarDashboard);
+$('#filtro-hasta').addEventListener('change', recargarDashboard);
+
+$('#b-ultimas-cuatro').onclick = () => {
+  const hasta = new Date();
+  const desde = new Date(hasta);
+  desde.setDate(desde.getDate() - 27);
+  $('#filtro-desde').value = fechaLocal(desde);
+  $('#filtro-hasta').value = fechaLocal(hasta);
+  recargarDashboard();
+};
+
+$('#b-todo-plan').onclick = () => {
+  const fechaInicio = fechaInicioTratamiento();
+  if (!fechaInicio) {
+    aviso('Este paciente no tiene un plan disponible para consultar.', true);
+    return;
+  }
+  const desde = new Date(`${fechaInicio}T00:00:00`);
+  const hasta = new Date();
+  $('#filtro-desde').value = fechaLocal(desde);
+  $('#filtro-hasta').value = fechaLocal(hasta);
+  recargarDashboard();
+};
+
+$('#b-este-mes').onclick = () => {
+  const hasta = new Date();
+  const desde = new Date(hasta.getFullYear(), hasta.getMonth(), 1);
+  $('#filtro-desde').value = fechaLocal(desde);
+  $('#filtro-hasta').value = fechaLocal(hasta);
+  recargarDashboard();
+};
+
+})();
+</script>
+</body>
+</html>

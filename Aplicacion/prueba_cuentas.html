@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Koala – Prueba de cuentas</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="koala_config.js"></script>
+    <style>
+        body { font-family: system-ui, sans-serif; background:#f6f7f4; color:#1f2937; margin:0; }
+        main { max-width:640px; margin:0 auto; padding:20px; }
+        section { background:#fff; border-radius:14px; padding:18px; margin-bottom:16px; box-shadow:0 2px 8px #0001; }
+        h1 { font-size:1.4em; }
+        h2 { font-size:1.1em; margin-top:0; }
+        label { display:block; margin:10px 0 4px; font-weight:600; }
+        input, select { width:100%; padding:10px; font-size:1em; border:1px solid #d1d5db; border-radius:8px; box-sizing:border-box; }
+        button { padding:10px 14px; margin:10px 6px 0 0; font-size:1em; border:none; border-radius:8px; background:#3a8f5c; color:#fff; cursor:pointer; }
+        button.sec { background:#e5e7eb; color:#111; }
+        table { width:100%; border-collapse:collapse; font-size:.92em; margin-top:8px; }
+        td, th { border-bottom:1px solid #e5e7eb; padding:6px; text-align:left; }
+        .codigo { font-family:monospace; font-size:1.1em; background:#e8f5ec; padding:2px 6px; border-radius:6px; }
+        .msg { padding:10px; border-radius:8px; margin-top:10px; }
+        .ok { background:#e8f5ec; }
+        .err { background:#fde8e8; }
+    </style>
+</head>
+<body>
+<main>
+    <h1>🐨 Koala – prueba de cuentas</h1>
+    <section id="s-acceso">
+        <form id="f-login">
+            <h2>Iniciar sesión</h2>
+            <label>Correo</label><input id="email" type="email">
+            <label>Contraseña (mínimo 6 caracteres)</label><input id="pass" type="password">
+            <button type="button" id="b-login">Entrar</button>
+            <p>¿No tienes cuenta? <a href="#" id="ir-registro">Regístrate</a></p>
+        </form>
+        <form id="f-registro" hidden>
+            <h2>Crear cuenta</h2>
+            <label>Nombre</label><input id="r-nombre">
+            <label>Correo</label><input id="r-email" type="email">
+            <label>Contraseña (mínimo 6 caracteres)</label><input id="r-pass" type="password">
+            <label>Tipo de cuenta</label>
+            <select id="rol"><option value="paciente">Paciente</option><option value="terapeuta">Terapeuta</option></select>
+            <button type="button" class="sec" id="b-registro">Crear cuenta</button>
+            <p>¿Ya tienes cuenta? <a href="#" id="ir-login">Iniciar sesión</a></p>
+        </form>
+    </section>
+    <section id="s-terapeuta" hidden>
+        <h2 id="t-saludo">Terapeuta</h2>
+        <label>Nuevo paciente (nombre)</label><input id="np-nombre">
+        <button id="b-nuevo">Crear paciente</button>
+        <div id="t-lista"></div>
+    </section>
+    <section id="s-vincular" hidden>
+        <h2 id="v-saludo">Hola</h2>
+        <p>Escribe el código que te dio tu terapeuta.</p>
+        <label>Código</label><input id="codigo" maxlength="6" style="text-transform:uppercase">
+        <button id="b-vincular">Vincular</button>
+    </section>
+    <section id="s-paciente" hidden>
+        <h2 id="p-saludo">Hola</h2>
+        <div id="p-plan"></div>
+        <button id="b-sesion">Guardar sesión de prueba (hoy)</button>
+        <div id="p-sesiones"></div>
+    </section>
+    <div id="msg"></div>
+    <button class="sec" id="b-salir" hidden>Cerrar sesión</button>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+let usuario = null, perfil = null, miPaciente = null;
+function aviso(t, e = false) {
+    $('#msg').innerHTML = `<div class="msg ${e ? 'err' : 'ok'}">${t}</div>`;
+}
+function traducirError(mensaje) {
+    const texto = String(mensaje || '').toLowerCase();
+    if (texto.includes('email rate limit exceeded')) return 'Se enviaron demasiados correos. Espera unos minutos e inténtalo de nuevo.';
+    if (texto.includes('is invalid')) return 'El correo no es válido. Revisa que esté bien escrito.';
+    if (texto.includes('user already registered')) return 'Ya existe una cuenta con ese correo. Inicia sesión.';
+    if (texto.includes('invalid login credentials')) return 'Correo o contraseña incorrectos.';
+    if (texto.includes('email not confirmed')) return 'Debes confirmar tu correo antes de entrar.';
+    if (texto.includes('password should be at least')) return 'La contraseña debe tener al menos 6 caracteres.';
+    if (texto.includes('duplicate key') && texto.includes('sesiones')) return 'Hoy ya realizaste tu sesión. Puedes hacer la siguiente otro día.';
+    if (texto.includes('ya completaste las sesiones de esta semana')) return 'Ya completaste las sesiones de esta semana';
+    if (texto.includes('el código no es válido') || texto.includes('ya fue usado')) return 'El código no es válido o ya fue usado';
+    if (texto.includes('tu cuenta ya está vinculada')) return 'Tu cuenta ya está vinculada';
+    if (texto.includes('failed to fetch') || texto.includes('networkerror')) return 'No hay conexión. Revisa tu internet.';
+    console.error(mensaje);
+    return 'Ocurrió un problema. Inténtalo de nuevo.';
+}
+function mostrar(...ids) {
+    ['s-acceso','s-terapeuta','s-vincular','s-paciente'].forEach(id => $('#' + id).hidden = !ids.includes(id));
+    $('#b-salir').hidden = ids.includes('s-acceso');
+}
+$('#ir-registro').onclick = e => {
+    e.preventDefault();
+    $('#f-login').hidden = true;
+    $('#f-registro').hidden = false;
+};
+$('#ir-login').onclick = e => {
+    e.preventDefault();
+    $('#f-registro').hidden = true;
+    $('#f-login').hidden = false;
+};
+$('#f-login').onsubmit = e => e.preventDefault();
+$('#f-registro').onsubmit = e => e.preventDefault();
+$('#b-registro').onclick = async () => {
+    const email = $('#r-email').value.trim();
+    const password = $('#r-pass').value;
+    if (!email) return aviso('Escribe tu correo.', true);
+    if (!password) return aviso('Escribe tu contraseña.', true);
+    if (password.length < 6) return aviso('La contraseña debe tener al menos 6 caracteres.', true);
+    const { error } = await sb.auth.signUp({
+        email,
+        password,
+        options: { data: { nombre: $('#r-nombre').value.trim(), rol: $('#rol').value } },
+    });
+    if (error) return aviso(traducirError(error.message), true);
+    aviso('Cuenta creada.');
+    iniciar();
+};
+$('#b-login').onclick = async () => {
+    const email = $('#email').value.trim();
+    const password = $('#pass').value;
+    if (!email) return aviso('Escribe tu correo.', true);
+    if (!password) return aviso('Escribe tu contraseña.', true);
+    if (password.length < 6) return aviso('La contraseña debe tener al menos 6 caracteres.', true);
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+    if (error) return aviso(traducirError(error.message), true);
+    iniciar();
+};
+$('#b-salir').onclick = async () => {
+    await sb.auth.signOut();
+    $('#msg').innerHTML = '';
+    mostrar('s-acceso');
+};
+async function iniciar() {
+    const { data } = await sb.auth.getSession();
+    if (!data.session) return mostrar('s-acceso');
+    usuario = data.session.user;
+    const r = await sb.from('perfiles').select('*').eq('id', usuario.id).single();
+    if (r.error) return aviso(traducirError(r.error.message), true);
+    perfil = r.data;
+    if (perfil.rol === 'terapeuta') {
+        mostrar('s-terapeuta');
+        cargarTerapeuta();
+    } else cargarPaciente();
+}
+async function cargarTerapeuta() {
+    $('#t-saludo').textContent = `Terapeuta: ${perfil.nombre}`;
+    const { data, error } = await sb.from('pacientes')
+        .select('id, nombre, codigo, usuario_id, planes(id, semanas, sesiones_semana, activo), sesiones(count)').order('creado');
+    if (error) return aviso(traducirError(error.message), true);
+    if (!data.length) {
+        $('#t-lista').innerHTML = '<p>Aún no tienes pacientes.</p>';
+        return;
+    }
+    $('#t-lista').innerHTML = '<table><tr><th>Paciente</th><th>Código</th><th>Vinculado</th><th>Plan</th><th>Sesiones</th><th></th></tr>'
+        + data.map(p => {
+            const plan = p.planes.find(x => x.activo);
+            return `<tr><td>${p.nombre}</td><td><span class="codigo">${p.codigo}</span></td><td>${p.usuario_id ? '✅' : '—'}</td>
+                <td>${plan ? `${plan.sesiones_semana}/sem · ${plan.semanas} sem` : '—'}</td><td>${p.sesiones[0]?.count ?? 0}</td>
+                <td><button class="sec" onclick="crearPlan('${p.id}')">Plan de ejemplo</button></td></tr>`;
+        }).join('')
+        + '</table>';
+}
+$('#b-nuevo').onclick = async () => {
+    const nombre = $('#np-nombre').value.trim();
+    if (!nombre) return;
+    const { data, error } = await sb.from('pacientes').insert({ terapeuta_id: usuario.id, nombre }).select().single();
+    if (error) return aviso(traducirError(error.message), true);
+    $('#np-nombre').value = '';
+    aviso(`Paciente creado. Código para ${data.nombre}: <span class="codigo">${data.codigo}</span>`);
+    cargarTerapeuta();
+};
+async function crearPlan(pacienteId) {
+    await sb.from('planes').update({ activo: false }).eq('paciente_id', pacienteId);
+    const { data: plan, error } = await sb.from('planes')
+        .insert({ paciente_id: pacienteId, semanas: 4, sesiones_semana: 3, duracion_min: 15 }).select().single();
+    if (error) return aviso(traducirError(error.message), true);
+    const r = await sb.from('plan_ejercicios').insert(PLAN_EJEMPLO.map((e, i) => ({
+        ...e, plan_id: plan.id, orden: i + 1
+    })));
+    if (r.error) return aviso(traducirError(r.error.message), true);
+    aviso('Plan de ejemplo asignado: 3 sesiones por semana durante 4 semanas.');
+    cargarTerapeuta();
+}
+async function cargarPaciente() {
+    const { data, error } = await sb.from('pacientes')
+        .select('*, planes(*, plan_ejercicios(*))').eq('usuario_id', usuario.id).maybeSingle();
+    if (error) return aviso(traducirError(error.message), true);
+    if (!data) {
+        $('#v-saludo').textContent = `Hola, ${perfil.nombre}`;
+        return mostrar('s-vincular');
+    }
+    miPaciente = data;
+    mostrar('s-paciente');
+    $('#p-saludo').textContent = `Hola, ${perfil.nombre} · tu mascota: ${data.mascota}`;
+    const plan = data.planes.find(p => p.activo);
+    if (!plan) $('#p-plan').innerHTML = '<p>Tu terapeuta todavía no te asignó un plan.</p>';
+    else {
+        const ejs = plan.plan_ejercicios.sort((a, b) => a.orden - b.orden);
+        $('#p-plan').innerHTML = `<p><b>${plan.sesiones_semana} sesiones por semana</b> durante ${plan.semanas} semanas.</p>
+            <table><tr><th>Ejercicio</th><th>Meta</th><th>Repeticiones</th></tr>`
+            + ejs.map(e => `<tr><td>${NOMBRE_EJ[e.tipo]}</td><td>${e.meta} ${UNIDAD_EJ[e.tipo]}</td><td>${e.repeticiones}</td></tr>`).join('')
+            + '</table>';
+    }
+    const s = await sb.from('sesiones').select('fecha, intentos(count)').order('fecha', { ascending: false });
+    $('#p-sesiones').innerHTML = s.data?.length
+        ? '<p><b>Mis sesiones:</b></p><ul>' + s.data.map(x => `<li>${x.fecha} · ${x.intentos[0]?.count ?? 0} ejercicios</li>`).join('')
+        + '</ul>'
+        : '<p>Todavía no tienes sesiones guardadas.</p>';
+}
+$('#b-vincular').onclick = async () => {
+    const { error } = await sb.rpc('vincular_paciente', { p_codigo: $('#codigo').value });
+    if (error) return aviso(traducirError(error.message), true);
+    aviso('¡Cuenta vinculada con tu terapeuta!');
+    cargarPaciente();
+};
+$('#b-sesion').onclick = async () => {
+    const plan = miPaciente.planes.find(p => p.activo);
+    const { data: ses, error } = await sb.from('sesiones').insert({
+        paciente_id: miPaciente.id,
+        plan_id: plan?.id ?? null,
+        fecha: hoyLocal(),
+        inicio: new Date().toISOString(),
+        duracion_s: 600,
+        completa: true,
+    }).select().single();
+    if (error) return aviso(traducirError(error.message), true);
+    const r = await sb.from('intentos').insert([
+        { sesion_id: ses.id, tipo: 1, repeticion: 1, intentos: 1, completado: true, meta: 2.5, pico_izq: 0.4, pico_der: 5.2, mantenido_ms: 2000 },
+        { sesion_id: ses.id, tipo: 4, repeticion: 1, intentos: 2, completado: false, meta: 12, angulo_max: 9.5, direccion: 'ADELANTE', mantenido_ms: 300 },
+    ]);
+    if (r.error) return aviso(traducirError(r.error.message), true);
+    aviso('Sesión de prueba guardada. Si vuelves a pulsar, debe dar error porque solo se permite 1 por día.');
+    cargarPaciente();
+};
+iniciar();
+</script>
+</body>
+</html>

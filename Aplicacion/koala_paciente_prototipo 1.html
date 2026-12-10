@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Koala – Mi sesión</title>
+<!--
+  PROTOTIPO DE LA APP DEL PACIENTE (ya probado con el koala)
+  -------------------------------------------------------------
+  - Funciona con el firmware koala_ble_v6_nimble.ino.
+  - Conexión por Web Bluetooth: Chrome o Edge en Android, Windows o Mac.
+  - Sin base de datos: el plan está fijo en PLAN y los resultados se guardan en el navegador.
+  - Sirve de BASE para paciente.html (Bluetooth, protocolo y asistente).
+-->
+<style>
+  :root { --verde:#3a8f5c; --verde2:#e8f5ec; --gris:#6b7280; --rojo:#c2410c; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         background:#f6f7f4; color:#1f2937; font-size:19px; }
+  main { max-width:560px; margin:0 auto; padding:20px; }
+  h1 { font-size:1.6em; margin:.2em 0 .6em; }
+  h2 { font-size:1.25em; margin:.4em 0; }
+  section { background:#fff; border-radius:18px; padding:22px; box-shadow:0 2px 10px #0001; }
+  label { display:block; margin:14px 0 6px; font-weight:600; }
+  input[type=text] { width:100%; padding:14px; font-size:1em; border:2px solid #d1d5db; border-radius:12px; }
+  button { width:100%; padding:16px; margin-top:14px; font-size:1.05em; font-weight:700;
+           border:none; border-radius:14px; background:var(--verde); color:#fff; cursor:pointer; }
+  button.sec { background:#eef0ea; color:#1f2937; }
+  button:disabled { opacity:.45; cursor:default; }
+  .estado { display:flex; gap:10px; flex-wrap:wrap; margin:10px 0; }
+  .chip { background:#eef0ea; border-radius:999px; padding:6px 12px; font-size:.85em; }
+  .ok { background:var(--verde2); color:var(--verde); }
+  .burbuja { display:flex; gap:12px; align-items:flex-start; background:var(--verde2);
+             border-radius:16px; padding:16px; margin:10px 0 16px; min-height:90px; }
+  .avatar { font-size:2.4em; line-height:1; }
+  .texto { font-size:1.08em; line-height:1.45; }
+  .barra { height:22px; background:#e5e7eb; border-radius:999px; position:relative; overflow:hidden; margin:6px 0 12px; }
+  .relleno { height:100%; width:0; background:var(--verde); transition:width .15s; }
+  .meta { position:absolute; top:0; bottom:0; width:3px; background:#111; left:50%; }
+  .pequeno { font-size:.85em; color:var(--gris); }
+  table { width:100%; border-collapse:collapse; margin-top:10px; font-size:.9em; }
+  td, th { padding:8px 6px; border-bottom:1px solid #e5e7eb; text-align:left; }
+  .no { color:var(--rojo); }
+  a { color:var(--verde); }
+</style>
+</head>
+<body>
+<main>
+
+  <section id="s-inicio" hidden>
+    <h1>¡Bienvenido! 🐨</h1>
+    <label for="in-paciente">¿Cómo te llamas?</label>
+    <input id="in-paciente" type="text" placeholder="Tu nombre">
+    <label for="in-mascota">¿Qué nombre le quieres dar a tu mascota?</label>
+    <input id="in-mascota" type="text" value="Coco">
+    <p class="pequeno">Puedes dejar "Coco" o escribir otro nombre.</p>
+    <button id="b-guardar">Continuar</button>
+  </section>
+
+  <section id="s-home" hidden>
+    <h1 id="saludo-home">Hola</h1>
+    <div class="estado">
+      <span class="chip" id="c-con">Koala sin conectar</span>
+      <span class="chip" id="c-bat">Batería: –</span>
+      <span class="chip" id="c-sem">Semana: –</span>
+    </div>
+    <button id="b-conectar">Conectar con mi koala</button>
+    <button id="b-iniciar" disabled>Iniciar mi sesión</button>
+    <label><input type="checkbox" id="chk-voz" checked> Que el asistente hable en voz alta</label>
+    <p class="pequeno">
+      <a href="#" id="l-prueba">Modo prueba: reiniciar contador del día y la semana</a> ·
+      <a href="#" id="l-perfil">Cambiar nombres</a>
+    </p>
+    <p class="pequeno" id="aviso-bt"></p>
+  </section>
+
+  <section id="s-sesion" hidden>
+    <h2 id="t-ej">Preparando…</h2>
+    <p class="pequeno" id="t-rep"></p>
+    <div class="burbuja"><div class="avatar">🐨</div><div class="texto" id="asist">…</div></div>
+    <div id="live"></div>
+    <button class="sec" id="b-terminar">Terminar sesión</button>
+  </section>
+
+  <section id="s-fin" hidden>
+    <h1>Resumen de hoy</h1>
+    <div id="resumen"></div>
+    <button id="b-volver">Volver al inicio</button>
+  </section>
+
+  <p class="pequeno" style="margin-top:18px">Registro técnico:</p>
+  <pre id="log" class="pequeno" style="white-space:pre-wrap;max-height:140px;overflow:auto"></pre>
+</main>
+
+<script>
+// ======================= PLAN (fijo en el prototipo) =======================
+// tipo: 1 derecha · 2 izquierda · 3 ambos · 4 inclinar · 5 levantar/mover
+const PLAN = [
+  { tipo:1, meta:2.5,  mantener:2000, tiempo:10000, reps:2 },
+  { tipo:2, meta:2.5,  mantener:2000, tiempo:10000, reps:2 },
+  { tipo:3, meta:2.5,  mantener:2000, tiempo:10000, reps:1 },
+  { tipo:4, meta:12,   mantener:700,  tiempo:10000, reps:1 },
+  { tipo:5, meta:0.08, mantener:1500, tiempo:10000, reps:1 },
+];
+const MAX_INTENTOS = 2;   // no insistir más de 2 veces por repetición
+
+const NOMBRE_EJ = { 1:'Apretar con la mano derecha', 2:'Apretar con la mano izquierda',
+                    3:'Apretar con las dos manos', 4:'Inclinar a tu mascota', 5:'Levantar y mover a tu mascota' };
+
+// ======================= FRASES DEL ASISTENTE =======================
+// {p} paciente · {m} mascota
+const FRASES = {
+  saludo: [
+    '¡Hola, {p}! {m} ya te estaba esperando. Hoy vamos con calma, ¿te parece?',
+    'Qué bueno verte, {p}. {m} está listo para acompañarte un ratito.',
+    '¡Hola de nuevo, {p}! Vamos a hacer unos ejercicios juntos, sin apuro.',
+    '{p}, qué gusto. {m} tiene ganas de trabajar contigo hoy.',
+    'Hola, {p}. Acomódate bien, toma a {m} y empezamos cuando estés listo.',
+  ],
+  instr1: [
+    'Toma a {m} por los costados y apriétalo con la mano derecha, como si apretaras una pelota. La otra mano solo lo sostiene.',
+    'Vamos con la mano derecha: aprieta el costado de {m} y aguanta un momentito.',
+    'Ahora la derecha. Aprieta suave pero firme, como cuando exprimes una esponja, y mantén.',
+  ],
+  instr2: [
+    'Ahora con la mano izquierda: aprieta el costado de {m} como una pelota y sostén un momento.',
+    'Le toca a la izquierda. La derecha solo lo sujeta, y con la izquierda aprietas y aguantas.',
+    'Vamos con la izquierda. Aprieta firme y quédate así unos segundos.',
+  ],
+  instr3: [
+    'Ahora con las dos manos a la vez: aprieta a {m} como si le dieras un abrazo fuerte, y mantén.',
+    'Toma a {m} con ambas manos y apriétalo parejito por los dos lados. Aguanta un poquito.',
+    'Las dos manos juntas: un apretón firme a {m} y lo sostienes.',
+  ],
+  instr4: [
+    'Ahora inclina a {m} hacia un lado, despacito, y déjalo así un momento.',
+    'Vamos a inclinarlo: llévalo hacia adelante o a un costado y sostén la posición un ratito.',
+    'Inclina a {m} con cuidado, como si se asomara a mirar algo, y quédate así.',
+  ],
+  instr5: [
+    'Ahora levanta a {m} y muévelo un poquito, como si lo pasearas.',
+    'Alza a {m} y dale un paseíto en el aire, con movimientos suaves.',
+    'Levántalo y muévelo de un lado a otro, sin prisa.',
+  ],
+  otraRep: [ 'Una vez más, igual que antes.', 'Vamos con la siguiente.', 'Otra más, tú puedes.', 'Repetimos una vez más.' ],
+  ahora:   [ '¡Ahora!', 'Cuando quieras.', 'Dale, ahora.', 'Ahí vamos.' ],
+  exito: [
+    '¡Muy bien! Eso estuvo excelente.', '¡Eso, {p}! A {m} le encantó.', 'Perfecto, se notó la fuerza.',
+    '¡Qué bien lo hiciste!', 'Así mismo. Sigue así.', '¡Bravo! Lo lograste.',
+  ],
+  mejora: [
+    'Además, hoy lo hiciste con más fuerza que la última vez. ¡Se nota el avance!',
+    'Y fíjate: hoy superaste tu marca anterior.',
+  ],
+  reintento: [
+    'Estuvo cerca. Respira y probamos otra vez, con calma.',
+    'Casi, casi. ¿Lo intentamos una vez más?',
+    'No te preocupes, intentemos de nuevo tranquilamente.',
+  ],
+  soltar: [
+    'Está bien, por hoy lo dejamos ahí. Lo importante es que lo intentaste.',
+    'No salió esta vez y no pasa nada. Pasemos al siguiente.',
+    'Ese lo dejamos para otro día, sin presión. Seguimos.',
+  ],
+  transicion: [ 'Muy bien, cambiamos de ejercicio.', 'Ahora vamos con otro.', 'Pasemos al siguiente ejercicio.' ],
+  despedida: [
+    '¡Terminamos por hoy, {p}! Lo hiciste muy bien. {m} te espera para la próxima.',
+    'Listo, {p}. Gracias por hacer tus ejercicios hoy; {m} está muy contento.',
+    '¡Sesión completa! Descansa, {p}. Nos vemos pronto con {m}.',
+  ],
+  yaHoy:   [ 'Hoy ya hiciste tu sesión, {p}. Descansa y nos vemos en la próxima.' ],
+  semana:  [ 'Ya completaste todas tus sesiones de esta semana, {p}. ¡Excelente trabajo!' ],
+  bateria: [ 'Parece que {m} tiene poca batería. Ponlo a cargar y lo intentamos después.' ],
+  perdida: [ 'Se perdió la conexión con {m}. Revisa que esté encendido y vuelve a conectarlo.' ],
+};
+const ultimaFrase = {};
+function frase(clave, extra = {}) {
+  const lista = FRASES[clave];
+  let i = Math.floor(Math.random() * lista.length);
+  if (lista.length > 1 && i === ultimaFrase[clave]) i = (i + 1) % lista.length;   // no repetir seguidas
+  ultimaFrase[clave] = i;
+  const v = { p: perfil.paciente, m: perfil.mascota, ...extra };
+  return lista[i].replace(/\{(\w)\}/g, (_, k) => v[k] ?? '');
+}
+
+// ======================= ESTADO LOCAL =======================
+const $ = s => document.querySelector(s);
+let perfil = JSON.parse(localStorage.getItem('koala_perfil') || 'null');
+let historial = JSON.parse(localStorage.getItem('koala_sesiones') || '[]');
+function mostrar(id) { document.querySelectorAll('main > section').forEach(s => s.hidden = s.id !== id); }
+function log(t) { const l = $('#log'); l.textContent = (t + '\n' + l.textContent).slice(0, 3000); }
+
+// ======================= VOZ =======================
+let voces = [];
+if ('speechSynthesis' in window) {
+  const cargarVoces = () => voces = speechSynthesis.getVoices().filter(v => v.lang.startsWith('es'));
+  cargarVoces(); speechSynthesis.onvoiceschanged = cargarVoces;
+}
+function decir(texto) {
+  $('#asist').textContent = texto;
+  return new Promise(fin => {
+    const espera = Math.min(6000, 900 + texto.length * 55);
+    if (!$('#chk-voz').checked || !('speechSynthesis' in window)) { setTimeout(fin, espera); return; }
+    const u = new SpeechSynthesisUtterance(texto);
+    u.lang = 'es-419'; u.rate = 0.95;
+    const v = voces.find(x => /419|MX|US|PE|CO/.test(x.lang)) || voces[0];
+    if (v) u.voice = v;
+    let listo = false; const ok = () => { if (!listo) { listo = true; fin(); } };
+    u.onend = ok; u.onerror = ok; setTimeout(ok, espera + 8000);
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  });
+}
+
+// ======================= BLUETOOTH (servicio UART Nordic) =======================
+const SVC = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+const CMD = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';   // escribir órdenes
+const EVT = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';   // recibir eventos (notify)
+let dispositivo = null, cmdChar = null, rx = '', cola = Promise.resolve();
+const oyentes = [];
+
+function enviar(texto) {
+  log('→ ' + texto);
+  cola = cola.then(() => cmdChar.writeValue(new TextEncoder().encode(texto + '\n'))).catch(e => log('Error envío: ' + e));
+  return cola;
+}
+function esperar(condicion, ms = 30000) {
+  const p = new Promise((ok, mal) => {
+    const o = { condicion, ok };
+    oyentes.push(o);
+    setTimeout(() => { const i = oyentes.indexOf(o); if (i >= 0) { oyentes.splice(i, 1); mal(new Error('tiempo')); } }, ms);
+  });
+  p.catch(() => {});
+  return p;
+}
+function alRecibir(linea) {
+  log('← ' + linea);
+  const p = linea.split(',');
+  if (p[0] === 'LIVE') mostrarLive(p);
+  if (p[0] === 'HOLA') {
+    $('#c-bat').textContent = `Batería: ${p[2]} %`;
+    $('#c-sem').textContent = `Semana: ${p[5]} de ${p[6]} sesiones` + (p[7] === '1' ? ' · hoy ✔' : '');
+  }
+  for (const o of [...oyentes]) if (o.condicion(p)) { oyentes.splice(oyentes.indexOf(o), 1); o.ok(p); }
+}
+async function conectar() {
+  if (!navigator.bluetooth) { alert('Este navegador no tiene Bluetooth web. Usa Chrome o Edge.'); return; }
+  try {
+    dispositivo = await navigator.bluetooth.requestDevice({
+      filters: [{ namePrefix: 'Koala' }, { services: [SVC] }],
+      optionalServices: [SVC],
+    });
+    dispositivo.addEventListener('gattserverdisconnected', () => {
+      cmdChar = null; $('#c-con').textContent = 'Koala desconectado'; $('#c-con').classList.remove('ok');
+      $('#b-iniciar').disabled = true; abortar = 'perdida';
+    });
+    const srv = await dispositivo.gatt.connect();
+    const svc = await srv.getPrimaryService(SVC);
+    cmdChar = await svc.getCharacteristic(CMD);
+    const evt = await svc.getCharacteristic(EVT);
+    await evt.startNotifications();
+    evt.addEventListener('characteristicvaluechanged', e => {
+      rx += new TextDecoder().decode(e.target.value);
+      let k;
+      while ((k = rx.indexOf('\n')) >= 0) { const l = rx.slice(0, k).trim(); rx = rx.slice(k + 1); if (l) alRecibir(l); }
+    });
+    $('#c-con').textContent = `${perfil.mascota} conectado`; $('#c-con').classList.add('ok');
+    $('#b-iniciar').disabled = false;
+    const epoch = Math.floor(Date.now() / 1000), tz = -new Date().getTimezoneOffset();
+    enviar(`TIME,${epoch},${tz}`);
+    enviar('HOLA');
+  } catch (e) { log('Conexión: ' + e.message); }
+}
+
+// ======================= DATOS EN VIVO =======================
+let ejActual = null;
+function barra(titulo, valor, meta, unidad) {
+  const pct = Math.max(0, Math.min(100, valor / (meta * 2) * 100));   // la meta queda en la mitad
+  return `<div class="pequeno">${titulo}: <b>${valor.toFixed(1)} ${unidad}</b> (meta ${meta} ${unidad})</div>
+          <div class="barra"><div class="relleno" style="width:${pct}%"></div><div class="meta"></div></div>`;
+}
+function mostrarLive(p) {
+  if (!ejActual) return;
+  const e = ejActual, a = parseFloat(p[1]), b = parseFloat(p[2]);
+  if (e.tipo <= 3) $('#live').innerHTML = barra('Mano izquierda', a, e.meta, 'N') + barra('Mano derecha', b, e.meta, 'N');
+  else if (e.tipo === 4) $('#live').innerHTML = barra('Inclinación', Math.max(Math.abs(a), Math.abs(b)), e.meta, '°');
+  else $('#live').innerHTML = barra('Tiempo en movimiento', b / 1000, e.mantener / 1000, 's');   // p[3] = giro, se ignora
+}
+
+// ======================= SESIÓN =======================
+let abortar = null;
+function revisar() { if (abortar) throw new Error(abortar); }
+
+function registro(e, rep, completado, intentos, r) {
+  const x = { tipo: e.tipo, rep, completado, intentos, meta: e.meta };
+  if (!r) return x;
+  if (e.tipo <= 3) Object.assign(x, { picoIzq: +r[3], picoDer: +r[4], mantenidoMs: +r[5] });
+  else if (e.tipo === 4) Object.assign(x, { anguloMax: +r[3], direccion: r[4], mantenidoMs: +r[5] });
+  else Object.assign(x, { picoG: +r[3], movimientoMs: +r[4], anguloMax: +r[5] });
+  return x;
+}
+function mejorAnterior(tipo) {
+  let m = 0;
+  for (const s of historial) for (const r of s.resultados)
+    if (r.tipo === tipo && r.completado) m = Math.max(m, tipo === 1 ? r.picoDer : tipo === 2 ? r.picoIzq : Math.min(r.picoIzq, r.picoDer));
+  return m;
+}
+
+async function sesion() {
+  abortar = null;
+  mostrar('s-sesion'); $('#t-ej').textContent = 'Preparando…'; $('#t-rep').textContent = ''; $('#live').innerHTML = '';
+  const resultados = [], inicio = new Date();
+  try {
+    const rInicio = esperar(p => p[0] === 'SESION' || p[0] === 'RECHAZO', 8000);
+    enviar('START');
+    const r0 = await rInicio;
+    if (r0[0] === 'RECHAZO') {
+      await decir(frase(r0[1] === 'YA_HOY' ? 'yaHoy' : 'semana'));
+      mostrar('s-home'); return;
+    }
+    await decir(frase('saludo'));
+
+    for (let i = 0; i < PLAN.length; i++) {
+      const e = PLAN[i]; ejActual = e;
+      $('#t-ej').textContent = NOMBRE_EJ[e.tipo];
+      for (let rep = 1; rep <= e.reps; rep++) {
+        $('#t-rep').textContent = `Repetición ${rep} de ${e.reps}`;
+        let intentos = 0, hecho = false, ultimo = null;
+        while (intentos < MAX_INTENTOS && !hecho) {
+          revisar(); intentos++;
+          if (intentos > 1) await decir(frase('reintento'));
+          else await decir(rep === 1 ? frase('instr' + e.tipo) : frase('otraRep'));
+          revisar();
+
+          const pAhora = esperar(p => (p[0] === 'EJ' && p[1] === 'AHORA') || p[0] === 'ERROR', 10000);
+          const pRes   = esperar(p => p[0] === 'RES', e.tiempo + 15000);
+          const pListo = esperar(p => p[0] === 'EJ' && p[1] === 'LISTO', e.tiempo + 45000);
+          enviar(`EJ,${e.tipo},${e.meta},${e.mantener},${e.tiempo}`);
+
+          const a = await pAhora;
+          if (a[0] === 'ERROR') throw new Error(a[1] === 'BATERIA' ? 'bateria' : 'koala');
+          $('#asist').textContent = frase('ahora');
+          ultimo = await pRes;
+          hecho = ultimo[2] === '1';
+          await pListo.catch(() => {});        // esperar a que el koala termine su sonido
+          revisar();
+          if (hecho) {
+            let t = frase('exito');
+            if (e.tipo <= 3) {
+              const antes = mejorAnterior(e.tipo);
+              const hoy = e.tipo === 1 ? +ultimo[4] : e.tipo === 2 ? +ultimo[3] : Math.min(+ultimo[3], +ultimo[4]);
+              if (antes > 0 && hoy > antes * 1.1) t += ' ' + frase('mejora');
+            }
+            await decir(t);
+          }
+        }
+        resultados.push(registro(e, rep, hecho, intentos, ultimo));
+        if (!hecho) {                       // no insistir: se registra y se pasa al siguiente ejercicio
+          await decir(frase('soltar'));
+          for (let r = rep + 1; r <= e.reps; r++) resultados.push(registro(e, r, false, 0, null));
+          break;
+        }
+      }
+      $('#live').innerHTML = '';
+      if (i < PLAN.length - 1) await decir(frase('transicion'));
+    }
+
+    const pFin = esperar(p => p[0] === 'SESION' && p[1] === 'FIN', 6000);
+    enviar('END'); await pFin.catch(() => {});
+    await decir(frase('despedida'));
+    terminarSesion(resultados, inicio, true);
+  } catch (err) {
+    ejActual = null;
+    if (cmdChar) enviar('X');
+    if (err.message === 'bateria') await decir(frase('bateria'));
+    else if (err.message === 'perdida') await decir(frase('perdida'));
+    if (resultados.length) terminarSesion(resultados, inicio, false);
+    else mostrar('s-home');
+  }
+}
+
+function terminarSesion(resultados, inicio, completa) {
+  ejActual = null;
+  const s = { fecha: inicio.toISOString(), duracionS: Math.round((Date.now() - inicio) / 1000),
+              completa, mascota: perfil.mascota, resultados };
+  historial.push(s);
+  localStorage.setItem('koala_sesiones', JSON.stringify(historial));
+  const filas = resultados.map(r => {
+    let dato = '–';
+    if (r.picoIzq !== undefined) dato = `Izq ${r.picoIzq.toFixed(1)} N · Der ${r.picoDer.toFixed(1)} N`;
+    else if (r.direccion) dato = `${r.anguloMax.toFixed(0)}° hacia ${r.direccion.toLowerCase()}`;
+    else if (r.picoG !== undefined) dato = `${(r.movimientoMs / 1000).toFixed(1)} s en movimiento`;
+    return `<tr><td>${NOMBRE_EJ[r.tipo]} (${r.rep})</td>
+            <td>${r.completado ? '✅ Logrado' : '<span class="no">No completado</span>'}</td><td>${dato}</td></tr>`;
+  }).join('');
+  const ok = resultados.filter(r => r.completado).length;
+  $('#resumen').innerHTML = `<p>Lograste <b>${ok} de ${resultados.length}</b> ejercicios.</p>
+    <table><tr><th>Ejercicio</th><th>Resultado</th><th>Dato</th></tr>${filas}</table>`;
+  mostrar('s-fin');
+  if (cmdChar) enviar('HOLA');
+}
+
+// ======================= BOTONES =======================
+$('#b-guardar').onclick = () => {
+  const p = $('#in-paciente').value.trim(), m = $('#in-mascota').value.trim() || 'Coco';
+  if (!p) { $('#in-paciente').focus(); return; }
+  perfil = { paciente: p, mascota: m };
+  localStorage.setItem('koala_perfil', JSON.stringify(perfil));
+  irHome();
+};
+$('#b-conectar').onclick = conectar;
+$('#b-iniciar').onclick = sesion;
+$('#b-terminar').onclick = () => { abortar = 'usuario'; speechSynthesis?.cancel(); };
+$('#b-volver').onclick = irHome;
+$('#l-prueba').onclick = ev => { ev.preventDefault(); if (cmdChar) { enviar('ESTADO,7,0,0'); enviar('HOLA'); } };
+$('#l-perfil').onclick = ev => { ev.preventDefault(); $('#in-paciente').value = perfil.paciente; $('#in-mascota').value = perfil.mascota; mostrar('s-inicio'); };
+
+function irHome() {
+  $('#saludo-home').textContent = `Hola, ${perfil.paciente} 👋`;
+  $('#b-conectar').textContent = `Conectar con ${perfil.mascota}`;
+  if (!navigator.bluetooth) $('#aviso-bt').textContent = 'Este navegador no permite Bluetooth. Usa Chrome o Edge.';
+  mostrar('s-home');
+}
+perfil ? irHome() : mostrar('s-inicio');
+</script>
+</body>
+</html>

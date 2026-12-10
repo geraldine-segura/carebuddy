@@ -1,0 +1,25 @@
+# Secretos / contraseñas de demo (nunca subir)
+demo_config.js
+**/demo_config.js
+.env
+*.env
+
+# Copias de respaldo y notas locales
+_respaldo_*/
+Aplicacion/PUBLICAR.md
+
+# Archivos temporales de Autodesk Inventor
+OldVersions/
+*.ipj.old
+*.old
+packngo.log
+*.lck
+~$*
+
+# Compilación de Arduino / sistema
+build/
+*.bin
+*.elf
+.DS_Store
+Thumbs.db
+desktop.ini

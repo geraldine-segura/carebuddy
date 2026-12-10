@@ -1,0 +1,27 @@
+{
+  "id": "./paciente.html",
+  "name": "CareBuddy",
+  "short_name": "CareBuddy",
+  "description": "Rehabilitación de mano en casa con el koala CareBuddy",
+  "lang": "es",
+  "start_url": "./paciente.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F7F8F6",
+  "theme_color": "#2E5E7E",
+  "icons": [
+    {
+      "src": "images/logo_app_192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "images/logo_app.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
