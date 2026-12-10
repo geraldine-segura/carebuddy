@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="carebuddy.css">
 </head>
 <body>
-<main>
+<main class="app-paciente">
   <header class="cabecera">
     <div class="marca"><img class="marca-logo" src="images/Logo_CareBuddy.png" alt="CareBuddy"></div>
     <div class="cabecera-acciones">
@@ -100,12 +100,18 @@
         <p id="duracion-previa" class="pequeno" aria-live="polite" hidden></p>
         <button id="b-iniciar" disabled>Iniciar mi sesión</button>
         <label class="fila"><input type="checkbox" id="chk-voz" checked> Leer las instrucciones en voz alta</label>
+        <label class="fila"><input type="checkbox" id="chk-sonido" checked> Sonidos de celebración</label>
         <button type="button" class="sec" id="b-prueba-inicio">Probar sin el peluche</button>
       </div>
       <div class="panel">
-        <div id="plan-detalle"></div>
+        <h2>Mi semana</h2>
+        <div id="semana-dias" class="semana-dias" aria-label="Días con sesión esta semana"></div>
         <p id="progreso"></p>
         <progress id="progreso-semana" aria-label="Progreso semanal" max="1" value="0" hidden></progress>
+        <div id="logros" class="logros" hidden></div>
+      </div>
+      <div class="panel panel-plan">
+        <div id="plan-detalle"></div>
         <button class="sec" id="b-recordatorios">Mis recordatorios</button>
       </div>
     </div>
@@ -121,9 +127,17 @@
   </section>
 
   <section id="s-sesion" tabindex="-1" hidden>
+    <div class="sesion-cabecera">
+      <p class="paso-ejercicio" id="t-paso"></p>
+      <div class="puntos-ejercicios" id="puntos-ej" aria-hidden="true"></div>
+    </div>
     <h2 id="t-ej">Preparando…</h2>
-    <p class="pequeno" id="t-rep"></p>
-    <div class="burbuja"><div class="texto" id="asist">…</div></div>
+    <div class="reps-fila">
+      <p class="pequeno" id="t-rep"></p>
+      <div class="estrellas" id="estrellas-rep" aria-hidden="true"></div>
+    </div>
+    <div class="ilustracion" id="ilustracion" aria-hidden="true"></div>
+    <div class="burbuja"><div class="burbuja-avatar" aria-hidden="true" id="avatar-sesion"></div><div class="texto" id="asist" aria-live="polite">…</div></div>
     <div id="live"></div>
     <button class="sec" id="b-terminar">Terminar sesión</button>
   </section>
@@ -133,6 +147,7 @@
     <p class="pequeno">Las lecturas son simuladas. Esta prueba no se guarda ni cuenta para tu progreso.</p>
     <div class="prueba-cuerpo">
       <h3 id="prueba-ej"></h3>
+      <div class="ilustracion" id="prueba-ilustracion" aria-hidden="true"></div>
       <p id="prueba-guia" role="status"></p>
       <div id="prueba-live"></div>
     </div>
@@ -141,7 +156,7 @@
   </section>
 
   <section id="s-fin" tabindex="-1" hidden>
-    <h1>Resumen de hoy</h1>
+    <h1 class="visualmente-oculto">Resumen de hoy</h1>
     <div id="resumen"></div>
     <button id="b-volver">Volver al inicio</button>
   </section>
@@ -448,6 +463,274 @@ function direccionFlecha(valor) {
   return ({ '0':'↕', '1':'←', '2':'→', '3':'↑', '4':'↓' })[direccionClave(valor)];
 }
 
+// ---------- Apoyos visuales para el paciente: koala, ilustraciones, celebraciones y medallas ----------
+function escaparHtml(texto) {
+  return String(texto ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);
+}
+
+function koalaCara(animo = 'normal') {
+  const ojos = animo === 'feliz'
+    ? '<path d="M33 44q5-6 10 0M57 44q5-6 10 0" fill="none" stroke="#24303A" stroke-width="3" stroke-linecap="round"/>'
+    : '<circle cx="38" cy="44" r="4" fill="#24303A"/><circle cx="62" cy="44" r="4" fill="#24303A"/><circle cx="39.5" cy="42.5" r="1.3" fill="#fff"/><circle cx="63.5" cy="42.5" r="1.3" fill="#fff"/>';
+  const boca = animo === 'feliz'
+    ? '<path d="M42 66q8 9 16 0" fill="#C4656A" stroke="#3A4650" stroke-width="2" stroke-linecap="round"/>'
+    : '<path d="M44 66q6 5 12 0" fill="none" stroke="#3A4650" stroke-width="2.2" stroke-linecap="round"/>';
+  return `<svg class="koala-cara ${animo}" viewBox="0 0 100 90" aria-hidden="true">
+    <circle cx="18" cy="26" r="17" fill="#9AA7B0"/><circle cx="18" cy="26" r="9" fill="#F2C9C2"/>
+    <circle cx="82" cy="26" r="17" fill="#9AA7B0"/><circle cx="82" cy="26" r="9" fill="#F2C9C2"/>
+    <ellipse cx="50" cy="50" rx="34" ry="32" fill="#AEB9C1"/>
+    ${ojos}
+    <ellipse cx="50" cy="55" rx="8" ry="9.5" fill="#3A4650"/>
+    <circle cx="28" cy="58" r="5" fill="#F2B98B" opacity=".55"/><circle cx="72" cy="58" r="5" fill="#F2B98B" opacity=".55"/>
+    ${boca}
+  </svg>`;
+}
+
+function ponerCara(animo = 'normal') {
+  const avatar = $('#avatar-sesion');
+  if (avatar && avatar.dataset.animo !== animo) {
+    avatar.innerHTML = koalaCara(animo);
+    avatar.dataset.animo = animo;
+  }
+}
+
+function claseInclinacion(direccion) {
+  return ({ '0':'ilu-inclina-lados', '1':'ilu-inclina-izq', '2':'ilu-inclina-der', '3':'ilu-inclina-adelante', '4':'ilu-inclina-atras' })[direccionClave(direccion)];
+}
+
+function textoIlustracion(tipo, direccion) {
+  const m = nombrePeluche();
+  const dir = ({ '0':'un lado', '1':'la izquierda', '2':'la derecha', '3':'adelante', '4':'atrás' })[direccionClave(direccion)];
+  return ({
+    1: 'Aprieta con la mano derecha y mantén',
+    2: 'Aprieta con la mano izquierda y mantén',
+    3: 'Aprieta con las dos manos y mantén',
+    4: `Inclina a ${m} hacia ${dir} y mantén`,
+    5: `Levanta a ${m} y muévelo suavemente`,
+    6: `Abraza a ${m} y luego inclínalo hacia ${dir}`,
+    7: `Abraza a ${m} y muévelo suavemente`,
+  })[Number(tipo)] || 'Sigue las indicaciones';
+}
+
+// Dibujo simple del koala con las manos del paciente. mini = icono estático para listas.
+function ilustracionSVG(tipo, direccion, mini = false) {
+  const t = Number(tipo);
+  const manoIzq = [2, 3, 6, 7].includes(t);
+  const manoDer = [1, 3, 6, 7].includes(t);
+  const movimiento = (t === 4 || t === 6) ? claseInclinacion(direccion) : (t === 5 || t === 7) ? 'ilu-mueve' : '';
+  const flecha = (t === 4 || t === 6) ? direccionFlecha(direccion) : (t === 5 || t === 7) ? '⤴' : '';
+  const mano = (lado, activa) => {
+    const cx = lado === 'izq' ? 52 : 168;
+    const flechaMano = lado === 'izq' ? 'M14 120h20m-7-7 7 7-7 7' : 'M206 120h-20m7-7-7 7 7 7';
+    return `<g class="ilu-mano ${lado}${activa ? ' activa' : ''}">
+      <ellipse cx="${cx}" cy="120" rx="17" ry="22" fill="#F2B98B" stroke="#E39A5F" stroke-width="2.5"/>
+      <path d="M${cx - 8} 108h16M${cx - 9} 116h18M${cx - 8} 124h16" stroke="#E39A5F" stroke-width="2" stroke-linecap="round"/>
+      ${activa && !mini ? `<path class="ilu-flecha-mano" d="${flechaMano}" fill="none" stroke="#2E5E7E" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>` : ''}
+    </g>`;
+  };
+  return `<svg class="ilu${mini ? ' ilu-mini' : ''}" viewBox="0 0 220 175" aria-hidden="true">
+    <ellipse cx="110" cy="166" rx="62" ry="6" fill="#D6E2EA"/>
+    <g class="ilu-todo ${movimiento}">
+      <ellipse cx="110" cy="118" rx="47" ry="44" fill="#9AA7B0"/>
+      <ellipse cx="110" cy="126" rx="29" ry="29" fill="#DDE3E7"/>
+      <circle cx="77" cy="40" r="18" fill="#9AA7B0"/><circle cx="77" cy="40" r="10" fill="#F2C9C2"/>
+      <circle cx="143" cy="40" r="18" fill="#9AA7B0"/><circle cx="143" cy="40" r="10" fill="#F2C9C2"/>
+      <ellipse cx="110" cy="64" rx="36" ry="33" fill="#AEB9C1"/>
+      <circle cx="97" cy="59" r="4.5" fill="#24303A"/><circle cx="123" cy="59" r="4.5" fill="#24303A"/>
+      <ellipse cx="110" cy="71" rx="8.5" ry="10" fill="#3A4650"/>
+      <path d="M104 84q6 5 12 0" fill="none" stroke="#3A4650" stroke-width="2.2" stroke-linecap="round"/>
+      ${mano('izq', manoIzq)}${mano('der', manoDer)}
+    </g>
+    ${flecha ? `<g class="ilu-insignia"><circle cx="196" cy="26" r="20" fill="#2E5E7E"/><text x="196" y="34" text-anchor="middle" font-size="24" font-weight="700" fill="#fff">${flecha}</text></g>` : ''}
+    ${mini ? '' : `<text x="52" y="160" text-anchor="middle" font-size="12" fill="${manoIzq ? '#24303A' : '#9AA7B0'}">Izquierda</text><text x="168" y="160" text-anchor="middle" font-size="12" fill="${manoDer ? '#24303A' : '#9AA7B0'}">Derecha</text>`}
+  </svg>`;
+}
+
+function pintarIlustracion(destino, tipo, direccion) {
+  if (!destino) return;
+  destino.innerHTML = ilustracionSVG(tipo, direccion);
+  destino.append(crearCelda('p', textoIlustracion(tipo, direccion)));
+  destino.lastChild.className = 'ilu-pie';
+}
+
+function pintarPuntos(total, actual) {
+  const puntos = $('#puntos-ej');
+  puntos.replaceChildren();
+  for (let i = 0; i < total; i++) {
+    const punto = document.createElement('span');
+    punto.className = i < actual ? 'hecho' : i === actual ? 'actual' : '';
+    puntos.append(punto);
+  }
+}
+
+function crearEstrellas(estados, clase = 'estrellas') {
+  const fila = document.createElement('div');
+  fila.className = clase;
+  for (const estado of estados) {
+    const estrella = crearCelda('span', '★');
+    estrella.className = 'estrella' + (estado === true ? ' llena' : estado === false ? ' fallida' : estado === 'actual' ? ' actual' : '');
+    fila.append(estrella);
+  }
+  return fila;
+}
+
+function pintarEstrellasRep(estados) {
+  $('#estrellas-rep').replaceWith(Object.assign(crearEstrellas(estados), { id: 'estrellas-rep' }));
+  $('#estrellas-rep').setAttribute('aria-hidden', 'true');
+}
+
+let audioCtx = null;
+function prepararAudio() {
+  try {
+    audioCtx ||= new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  } catch (error) { audioCtx = null; }
+}
+
+function tocarNotas(notas, paso = 0.11, volumen = 0.16) {
+  if (!$('#chk-sonido').checked || !audioCtx) return;
+  const t = audioCtx.currentTime + 0.02;
+  notas.forEach((f, i) => {
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = 'sine';
+    o.frequency.value = f;
+    const inicio = t + i * paso;
+    g.gain.setValueAtTime(0.0001, inicio);
+    g.gain.exponentialRampToValueAtTime(volumen, inicio + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, inicio + 0.38);
+    o.connect(g).connect(audioCtx.destination);
+    o.start(inicio);
+    o.stop(inicio + 0.42);
+  });
+}
+const sonidoExito = () => tocarNotas([523.25, 659.25, 783.99, 1046.5]);
+const sonidoFinal = () => tocarNotas([523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5, 1318.5], 0.13);
+
+function celebrar(cantidad = 36) {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const capa = document.createElement('div');
+  capa.className = 'confeti';
+  capa.setAttribute('aria-hidden', 'true');
+  const colores = ['#2E5E7E', '#F2B98B', '#3E8E6A', '#E39A5F', '#8FC1DE', '#F5D06F'];
+  for (let i = 0; i < cantidad; i++) {
+    const pieza = document.createElement('span');
+    pieza.style.setProperty('--x', `${Math.random() * 100}vw`);
+    pieza.style.setProperty('--dx', `${(Math.random() - 0.5) * 180}px`);
+    pieza.style.setProperty('--r', `${Math.random() * 720 - 360}deg`);
+    pieza.style.setProperty('--d', `${1.2 + Math.random() * 0.9}s`);
+    pieza.style.setProperty('--espera', `${Math.random() * 0.3}s`);
+    pieza.style.background = colores[i % colores.length];
+    capa.append(pieza);
+  }
+  document.body.append(capa);
+  setTimeout(() => capa.remove(), 2800);
+}
+
+function festejarRepeticion() {
+  sonidoExito();
+  celebrar();
+  ponerCara('feliz');
+  const burbuja = document.querySelector('#s-sesion .burbuja');
+  burbuja.classList.remove('festejo');
+  void burbuja.offsetWidth;
+  burbuja.classList.add('festejo');
+}
+
+// Medallas y racha: se calculan con las sesiones ya guardadas (solo lectura).
+const MEDALLAS = [
+  { n: 1, icono: '🌱', nombre: 'Primera sesión' },
+  { n: 5, icono: '⭐', nombre: '5 sesiones' },
+  { n: 10, icono: '🏅', nombre: '10 sesiones' },
+  { n: 20, icono: '🏆', nombre: '20 sesiones' },
+  { n: 30, icono: '👑', nombre: '30 sesiones' },
+];
+let historialSesiones = [];
+
+async function cargarLogros() {
+  if (!miPaciente) return;
+  const { data, error } = await sb.from('sesiones').select('fecha').eq('paciente_id', miPaciente.id).order('fecha');
+  if (error) { log('Medallas: ' + error.message); return; }
+  historialSesiones = (data || []).map(s => s.fecha);
+}
+
+function lunesDe(fechaTexto) {
+  const d = new Date(`${fechaTexto}T00:00:00`);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return fechaLocal(d);
+}
+
+function rachaSemanas() {
+  const objetivo = Number(planActivo?.sesiones_semana || 0);
+  if (!objetivo) return 0;
+  const porSemana = new Map();
+  for (const f of historialSesiones) {
+    const k = lunesDe(f);
+    porSemana.set(k, (porSemana.get(k) || 0) + 1);
+  }
+  const d = new Date(`${rangoSemana().inicio}T00:00:00`);
+  let racha = (porSemana.get(fechaLocal(d)) || 0) >= objetivo ? 1 : 0;
+  for (let i = 0; i < 520; i++) {
+    d.setDate(d.getDate() - 7);
+    if ((porSemana.get(fechaLocal(d)) || 0) < objetivo) break;
+    racha++;
+  }
+  return racha;
+}
+
+function medallaNueva(antes, despues) {
+  return MEDALLAS.find(m => antes < m.n && despues >= m.n) || null;
+}
+
+function renderLogros() {
+  const contenedor = $('#logros');
+  contenedor.replaceChildren();
+  if (!miPaciente) { contenedor.hidden = true; return; }
+  contenedor.hidden = false;
+  const total = historialSesiones.length;
+  contenedor.append(crearCelda('h3', 'Mis medallas'));
+  const racha = rachaSemanas();
+  if (racha > 0) {
+    const p = crearCelda('p', `🔥 Llevas ${racha} ${racha === 1 ? 'semana' : 'semanas seguidas'} cumpliendo tu meta.`);
+    p.className = 'racha';
+    contenedor.append(p);
+  }
+  const lista = document.createElement('div');
+  lista.className = 'medallas';
+  for (const m of MEDALLAS) {
+    const ganada = total >= m.n;
+    const item = document.createElement('div');
+    item.className = 'medalla' + (ganada ? ' ganada' : '');
+    item.append(crearCelda('span', ganada ? m.icono : '🔒'), crearCelda('small', ganada ? m.nombre : `Faltan ${m.n - total}`));
+    item.firstChild.className = 'medalla-icono';
+    item.title = ganada ? `Ganaste: ${m.nombre}` : `${m.nombre}: te faltan ${m.n - total} sesiones`;
+    lista.append(item);
+  }
+  contenedor.append(lista);
+  contenedor.append(crearCelda('p', total ? `Has hecho ${total} ${total === 1 ? 'sesión' : 'sesiones'} en total.` : 'Haz tu primera sesión para ganar tu primera medalla.'));
+  contenedor.lastChild.className = 'pequeno';
+}
+
+function renderSemana() {
+  const contenedor = $('#semana-dias');
+  contenedor.replaceChildren();
+  const lunes = new Date(`${rangoSemana().inicio}T00:00:00`);
+  const hechas = new Set(sesionesSemana.map(s => s.fecha));
+  const iniciales = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(lunes);
+    d.setDate(lunes.getDate() + i);
+    const f = fechaLocal(d);
+    const dia = document.createElement('div');
+    const hecho = hechas.has(f);
+    dia.className = 'dia-semana' + (hecho ? ' hecho' : '') + (f === hoyLocal() ? ' hoy' : '');
+    dia.setAttribute('role', 'img');
+    dia.setAttribute('aria-label', `${DIAS[d.getDay()]}${f === hoyLocal() ? ' (hoy)' : ''}: ${hecho ? 'sesión hecha' : 'sin sesión'}`);
+    dia.append(crearCelda('span', hecho ? '✓' : String(d.getDate())), crearCelda('small', iniciales[i]));
+    contenedor.append(dia);
+  }
+}
+
 function renderPlan() {
   const contenedor = $('#plan-detalle');
   contenedor.replaceChildren();
@@ -463,15 +746,16 @@ function renderPlan() {
     return;
   }
   planVigente = true;
-  contenedor.append(crearCelda('h2', 'Tu plan'));
-  contenedor.append(crearCelda('p', `${planActivo.sesiones_semana} sesiones por semana durante ${planActivo.semanas} semanas.`));
-  contenedor.append(crearCelda('p', `Tu sesión dura unos ${planActivo.duracion_min} min.`));
+  contenedor.append(crearCelda('h2', 'Mis ejercicios'));
+  contenedor.append(crearCelda('p', `${planActivo.sesiones_semana} sesiones por semana durante ${planActivo.semanas} semanas · unos ${planActivo.duracion_min} min cada una.`));
+  contenedor.lastChild.className = 'pequeno';
   const ejercicios = [...(planActivo.plan_ejercicios || [])].sort((a, b) => a.orden - b.orden);
   if (!ejercicios.length) {
     contenedor.append(crearCelda('p', 'Tu plan todavía no tiene ejercicios.'));
     return;
   }
   const lista = document.createElement('ul');
+  lista.className = 'lista-ejercicios';
   for (const ejercicio of ejercicios) {
     const nombre = NOMBRE_EJ[ejercicio.tipo] || 'Ejercicio';
     const unidad = UNIDAD_EJ[ejercicio.tipo] || '';
@@ -487,7 +771,16 @@ function renderPlan() {
     } else if (Number(ejercicio.tipo) === 5) {
       detalle = `movimiento ${meta || 'por defecto'} ${unidad}`;
     }
-    lista.append(crearCelda('li', `${nombre}: ${detalle}, ${ejercicio.repeticiones} repetición(es).`));
+    const item = document.createElement('li');
+    const icono = document.createElement('span');
+    icono.className = 'ej-icono';
+    icono.innerHTML = ilustracionSVG(ejercicio.tipo, ejercicio.direccion, true);
+    const textos = document.createElement('div');
+    const reps = Number(ejercicio.repeticiones) || 0;
+    textos.append(crearCelda('b', nombre), crearCelda('span', `${reps} ${reps === 1 ? 'vez' : 'veces'}`), crearCelda('small', detalle));
+    textos.children[1].className = 'ej-veces';
+    item.append(icono, textos);
+    lista.append(item);
   }
   contenedor.append(lista);
 }
@@ -496,8 +789,10 @@ function renderProgreso() {
   const objetivo = Number(planActivo?.sesiones_semana || 0);
   const hechas = sesionesSemana.length;
   $('#progreso').textContent = objetivo
-    ? `Progreso de esta semana: ${hechas} de ${objetivo} sesiones. ${sesionHoy ? 'Ya hiciste la sesión de hoy.' : 'Todavía no hiciste la sesión de hoy.'}`
+    ? `${hechas} de ${objetivo} sesiones esta semana. ${hechas >= objetivo ? '¡Meta de la semana cumplida! 🎉' : sesionHoy ? 'Ya hiciste la sesión de hoy. ¡Bien!' : 'Hoy puedes hacer tu sesión.'}`
     : 'Tu progreso aparecerá cuando tengas un plan activo.';
+  renderSemana();
+  renderLogros();
   const barraSemana = $('#progreso-semana');
   barraSemana.hidden = !objetivo;
   barraSemana.max = objetivo || 1;
@@ -558,6 +853,7 @@ async function cargarProgreso() {
   if (error) throw error;
   sesionesSemana = data || [];
   sesionHoy = sesionesSemana.some(s => s.fecha === hoyLocal());
+  await cargarLogros();
 }
 
 async function cargarAplicacion() {
@@ -946,12 +1242,14 @@ function alRecibir(linea) {
       direccionObjetivo = direccionClave(p[3]);
       if (tipo === 4 || tipo === 6) {
         $('#asist').textContent = `Prepárate para inclinar hacia ${direccionTexto(direccionObjetivo)}.`;
+        pintarIlustracion($('#ilustracion'), tipo, direccionObjetivo);
       }
     }
   }
   if (p[0] === 'GUIA' && p[1] === 'DIRECCION') {
     direccionObjetivo = direccionClave(p[3]);
     $('#asist').textContent = `Inclina hacia ${direccionTexto(direccionObjetivo)}.`;
+    if (ejActual) pintarIlustracion($('#ilustracion'), ejActual.tipo, direccionObjetivo);
     if (liveActual) mostrarLive(liveActual);
   }
   if (p[0] === 'GUIA' && p[1] === 'SOLTO') {
@@ -1067,13 +1365,29 @@ async function conectar() {
   }
 }
 
+// Mensaje sencillo según qué tan cerca está de la meta (la meta queda en la mitad de la barra).
+function estadoMeta(v, m, tieneMeta) {
+  if (!tieneMeta) return v > 0 ? { texto: 'Sigue así', clase: '' } : { texto: '', clase: '' };
+  if (v >= m) return { texto: '¡Meta lograda!', clase: ' alcanzado' };
+  if (v >= m * 0.7) return { texto: '¡Ya casi!', clase: ' casi' };
+  if (v > m * 0.1) return { texto: 'Un poco más', clase: '' };
+  return { texto: 'Cuando quieras', clase: '' };
+}
+
+function htmlBarra(titulo, v, m, tieneMeta, dato) {
+  const pct = Math.max(0, Math.min(100, v / ((tieneMeta ? m : 1) * 2) * 100));
+  const estado = estadoMeta(v, m, tieneMeta);
+  return `<div class="barra-titulo"><span>${titulo}</span><span class="barra-estado${estado.clase}">${estado.texto}</span></div>
+    <div class="barra"><div class="relleno${estado.clase}" style="width:${pct}%"></div>${tieneMeta ? '<div class="meta"></div>' : ''}</div>
+    <div class="barra-dato">${dato}</div>`;
+}
+
 function barra(titulo, valor, meta, unidad) {
   const v = Number.isFinite(valor) ? valor : 0;
   const tieneMeta = Number.isFinite(meta) && meta > 0;
   const m = tieneMeta ? meta : 1;
-  const pct = Math.max(0, Math.min(100, v / (m * 2) * 100));
-  return `<div class="pequeno">${titulo}: <b>${v.toFixed(1)} ${unidad}</b> (${tieneMeta ? `meta ${m} ${unidad}` : `meta por defecto de ${nombrePeluche()}`})</div>
-    <div class="barra"><div class="relleno${tieneMeta && v >= m ? ' alcanzado' : ''}" style="width:${pct}%"></div>${tieneMeta ? '<div class="meta"></div>' : ''}</div>`;
+  return htmlBarra(titulo, v, m, tieneMeta,
+    `${v.toFixed(1)} ${unidad} · ${tieneMeta ? `meta ${m} ${unidad}` : `meta por defecto de ${escaparHtml(nombrePeluche())}`}`);
 }
 
 function metaAbrazo(e) {
@@ -1088,7 +1402,8 @@ function indicadorAbrazo(fL, fR, e) {
   const meta = metaAbrazo(e);
   const correcto = fL >= meta && fR >= meta;
   const estado = correcto ? 'ok' : 'no';
-  return `<div class="abrazo ${estado}">${correcto ? 'Abrazo correcto' : 'Ajusta el abrazo'} · Izquierda ${fL.toFixed(1)} N / Derecha ${fR.toFixed(1)} N (meta ${meta.toFixed(1)} N por lado)</div>`;
+  const falta = fL < meta && fR < meta ? 'con las dos manos' : fL < meta ? 'con la mano izquierda' : 'con la mano derecha';
+  return `<div class="abrazo ${estado}"><span>${correcto ? '🤗 ¡Buen abrazo! Mantenlo así' : `Abrázalo un poco más fuerte ${falta}`}</span><small>Izquierda ${fL.toFixed(1)} N · Derecha ${fR.toFixed(1)} N · meta ${meta.toFixed(1)} N por lado</small></div>`;
 }
 
 function barraInclinacionGrados(grados, metaGrados, objetivo) {
@@ -1096,13 +1411,10 @@ function barraInclinacionGrados(grados, metaGrados, objetivo) {
   // Si el plan usa la meta por defecto (0), se muestra la del koala (8°).
   const meta = Number(metaGrados) > 0 ? Number(metaGrados) : META_INCLINACION_DEFECTO;
   const g = Number.isFinite(grados) ? grados : 0;
-  const porcentaje = Math.max(0, Math.min(100, g / (meta * 2) * 100));
   const textoDireccionOpuesta = g < -1
-    ? '<div class="pequeno">Inclínalo hacia el otro lado</div>'
+    ? '<div class="aviso-direccion">↩ Inclínalo hacia el otro lado</div>'
     : '';
-  return `<div class="pequeno">Grados hacia ${objetivo}: <b>${g.toFixed(1)}°</b> (meta ${meta.toFixed(1)}°)</div>
-    <div class="barra"><div class="relleno${g >= meta ? ' alcanzado' : ''}" style="width:${porcentaje}%"></div><div class="meta"></div></div>
-    ${textoDireccionOpuesta}`;
+  return htmlBarra(`Inclinación hacia ${objetivo}`, g, meta, true, `${g.toFixed(1)}° · meta ${meta.toFixed(1)}°`) + textoDireccionOpuesta;
 }
 
 function panelDireccion(dirActual, grados, metaGrados, detalle, crearBarra = null) {
@@ -1156,7 +1468,7 @@ function mostrarLive(p) {
       Number.isFinite(pitch) ? Math.abs(pitch) : 0
     );
     const grados = Number.isFinite(gradosRecibidos) ? gradosRecibidos : gradosRespaldo;
-    const detalle = `Roll ${Number.isFinite(roll) ? roll.toFixed(1) : '–'}° · Pitch ${Number.isFinite(pitch) ? pitch.toFixed(1) : '–'}° · Dirección actual: ${direccionTexto(actual)}`;
+    const detalle = `Ahora lo estás inclinando hacia: ${direccionTexto(actual)}`;
     pintarLive(panelDireccion(
       actual,
       grados,
@@ -1170,7 +1482,7 @@ function mostrarLive(p) {
   } else if (e.tipo === 6) {
     const fL = parseFloat(p[1]), fR = parseFloat(p[2]), actual = p[3], grados = parseFloat(p[4]);
     const metaGrados = Number(e.meta2) > 0 ? Number(e.meta2) : 8;
-    const detalle = `Dirección actual: ${direccionTexto(actual)}`;
+    const detalle = `Ahora lo estás inclinando hacia: ${direccionTexto(actual)}`;
     pintarLive(indicadorAbrazo(fL, fR, e) + panelDireccion(actual, grados, metaGrados, detalle,
       objetivo => barraInclinacionGrados(grados, metaGrados, objetivo)));
   } else if (e.tipo === 7) {
@@ -1240,6 +1552,7 @@ function avisoRechazo(codigo) {
 }
 
 async function sesion() {
+  prepararAudio();
   if (!handshakeReady || !cmdChar) { aviso(`Primero conecta ${nombrePeluche()}.`, true); return; }
   try {
     await cargarProgreso();
@@ -1274,6 +1587,11 @@ async function sesion() {
   mostrar('s-sesion');
   $('#t-ej').textContent = 'Preparando…';
   $('#t-rep').textContent = '';
+  $('#t-paso').textContent = `${ejercicios.length} ${ejercicios.length === 1 ? 'ejercicio' : 'ejercicios'} para hoy`;
+  pintarPuntos(ejercicios.length, -1);
+  pintarEstrellasRep([]);
+  $('#ilustracion').replaceChildren();
+  ponerCara('feliz');
   $('#live').innerHTML = '';
   try {
     await cargarMarcasAnteriores();
@@ -1300,11 +1618,18 @@ async function sesion() {
       direccionObjetivo = String(e.direccion);
       liveActual = null;
       $('#t-ej').textContent = NOMBRE_EJ[e.tipo] || `Ejercicio ${e.tipo}`;
+      $('#t-paso').textContent = `Ejercicio ${i + 1} de ${ejercicios.length}`;
+      pintarPuntos(ejercicios.length, i);
+      pintarIlustracion($('#ilustracion'), e.tipo, e.direccion);
+      const estadosRep = Array(e.reps).fill(null);
       for (let rep = 1; rep <= e.reps; rep++) {
         $('#t-rep').textContent = `Repetición ${rep} de ${e.reps}`;
+        estadosRep[rep - 1] = 'actual';
+        pintarEstrellasRep(estadosRep);
         let intentos = 0, hecho = false, ultimo = null;
         while (intentos < MAX_INTENTOS && !hecho) {
           revisar(); intentos++;
+          ponerCara('normal');
           if (intentos > 1) await decir(frase('reintento'));
           else await decir(rep === 1 ? frase('instr' + e.tipo) : frase('otraRep'));
           revisar();
@@ -1329,6 +1654,9 @@ async function sesion() {
           }
           revisar();
           if (hecho) {
+            estadosRep[rep - 1] = true;
+            pintarEstrellasRep(estadosRep);
+            festejarRepeticion();
             let texto = frase('exito');
             if ([1,2,3,6,7].includes(Number(e.tipo))) {
               const antes = mejorAnterior(e.tipo);
@@ -1344,6 +1672,8 @@ async function sesion() {
         }
         resultados.push(registro(e, rep, hecho, intentos, ultimo));
         if (!hecho) {
+          for (let r = rep - 1; r < e.reps; r++) estadosRep[r] = false;
+          pintarEstrellasRep(estadosRep);
           await decir(frase('soltar'));
           revisar();
           for (let r = rep + 1; r <= e.reps; r++) resultados.push(registro(e, r, false, 0, null));
@@ -1357,10 +1687,13 @@ async function sesion() {
       }
     }
 
+    pintarPuntos(ejercicios.length, ejercicios.length);
+    $('#t-paso').textContent = '¡Terminaste todos los ejercicios!';
     const pFin = esperar(p => p[0] === 'SESION' && p[1] === 'FIN', 6000);
     await enviar('END');
     await pFin.catch(() => {});
     revisar();
+    ponerCara('feliz');
     await decir(frase('despedida'));
     revisar();
     sesionActiva = false;
@@ -1387,10 +1720,66 @@ async function sesion() {
   }
 }
 
-function mostrarResumen(resultados, contenedor = $('#resumen')) {
+function mostrarResumen(resultados, contenedor = $('#resumen'), opciones = {}) {
   contenedor.replaceChildren();
+  const total = resultados.length;
   const logrados = resultados.filter(r => r.completado).length;
-  contenedor.append(crearCelda('p', `Lograste ${logrados} de ${resultados.length} ejercicios.`));
+  const proporcion = total ? logrados / total : 0;
+  const titulo = proporcion === 1 ? '¡Sesión perfecta!'
+    : proporcion >= 0.7 ? '¡Muy buen trabajo!'
+      : proporcion >= 0.4 ? '¡Bien hecho!'
+        : '¡Gracias por intentarlo!';
+  const mensaje = proporcion === 1 ? `${nombrePeluche()} está feliz: lograste todos los ejercicios.`
+    : proporcion >= 0.4 ? 'Cada sesión te ayuda a avanzar. ¡Sigue así!'
+      : 'Lo importante es practicar. La próxima vez saldrá mejor.';
+
+  const hero = document.createElement('div');
+  hero.className = 'resumen-hero';
+  const cara = document.createElement('div');
+  cara.className = 'resumen-koala';
+  cara.innerHTML = koalaCara('feliz');
+  const textos = document.createElement('div');
+  textos.append(crearCelda('h2', titulo));
+  const grande = document.createElement('p');
+  grande.className = 'resumen-grande';
+  grande.append('Hoy lograste ', crearCelda('b', String(logrados)), ` de ${total}`);
+  textos.append(grande, crearCelda('p', mensaje));
+  hero.append(cara, textos);
+  contenedor.append(hero);
+  contenedor.append(crearEstrellas(resultados.map(r => !!r.completado), 'estrellas estrellas-grandes'));
+
+  if (opciones.medalla) {
+    const logro = document.createElement('div');
+    logro.className = 'logro-nuevo';
+    logro.append(crearCelda('span', opciones.medalla.icono), crearCelda('div', `¡Ganaste una medalla nueva: ${opciones.medalla.nombre}!`));
+    logro.firstChild.className = 'medalla-icono';
+    contenedor.append(logro);
+  }
+
+  const grupos = new Map();
+  for (const r of resultados) {
+    const clave = Number(r.tipo);
+    if (!grupos.has(clave)) grupos.set(clave, []);
+    grupos.get(clave).push(r);
+  }
+  const lista = document.createElement('ul');
+  lista.className = 'lista-ejercicios resumen-ejercicios';
+  for (const [tipo, filas] of grupos) {
+    const item = document.createElement('li');
+    const icono = document.createElement('span');
+    icono.className = 'ej-icono';
+    icono.innerHTML = ilustracionSVG(tipo, filas[0].direccion ?? 0, true);
+    const textosEj = document.createElement('div');
+    const ok = filas.filter(r => r.completado).length;
+    textosEj.append(crearCelda('b', NOMBRE_EJ[tipo] || 'Ejercicio'), crearEstrellas(filas.map(r => !!r.completado)), crearCelda('small', `${ok} de ${filas.length}`));
+    item.append(icono, textosEj);
+    lista.append(item);
+  }
+  contenedor.append(lista);
+
+  const detalles = document.createElement('details');
+  detalles.className = 'resumen-detalle';
+  detalles.append(crearCelda('summary', 'Ver detalles para mi terapeuta'));
   const tabla = document.createElement('table');
   const encabezado = document.createElement('tr');
   for (const texto of ['Ejercicio','Resultado','Dato']) encabezado.append(crearCelda('th', texto));
@@ -1413,7 +1802,9 @@ function mostrarResumen(resultados, contenedor = $('#resumen')) {
     fila.children[1].className = r.completado ? 'logrado' : 'no';
     tabla.append(fila);
   }
-  contenedor.append(tabla);
+  detalles.append(tabla);
+  contenedor.append(detalles);
+  if (logrados > 0) { sonidoFinal(); celebrar(60); }
 }
 
 const CAMPOS_INTENTO = ['tipo','repeticion','intentos','completado','meta','pico_izq','pico_der','mantenido_ms','angulo_max','direccion','pico_g','movimiento_ms','soltadas'];
@@ -1544,20 +1935,23 @@ async function terminarSesion(resultados, inicio, completa, fueraHorario) {
     }
   }
 
+  const sesionesAntes = historialSesiones.length;
   if (!guardada && !duplicada) {
     sesionesSemana = [...sesionesSemana.filter(s => s.fecha !== hoyLocal()), { fecha: hoyLocal() }];
     sesionHoy = true;
+    historialSesiones = [...historialSesiones, hoyLocal()];
   } else {
     try { await cargarProgreso(); }
     catch (error) { aviso(`La sesión se guardó, pero no pude actualizar el progreso: ${traducirError(error.message)}`, true); }
   }
-  mostrarResumen(resultados);
+  mostrarResumen(resultados, $('#resumen'), { medalla: medallaNueva(sesionesAntes, historialSesiones.length) });
   mostrar('s-fin');
   if (cmdChar) enviar('HOLA').catch(error => log('HOLA: ' + error.message));
 }
 
 const PASOS_PRUEBA = [
   {
+    tipo: 3, direccion: 0,
     titulo: 'Aprieta con ambas manos',
     guia: 'En una sesión real, aprieta ambos sensores a la vez. Aquí puedes simular la presión.',
     accion: 'Simular presión',
@@ -1565,6 +1959,7 @@ const PASOS_PRUEBA = [
     resultado: { tipo: 3, repeticion: 1, completado: true, pico_izq: 3, pico_der: 2.8 },
   },
   {
+    tipo: 4, direccion: 1,
     titulo: 'Inclina hacia la izquierda',
     guia: 'En una sesión real, inclina {m} hacia la izquierda. Aquí puedes simular el movimiento.',
     accion: 'Simular inclinación',
@@ -1583,16 +1978,19 @@ function mostrarPasoPrueba() {
   if (!paso) {
     $('#prueba-ej').textContent = 'Resumen de la prueba';
     $('#prueba-guia').textContent = 'Terminaste los dos ejercicios simulados.';
+    $('#prueba-ilustracion').replaceChildren();
     mostrarResumen(PASOS_PRUEBA.map(e => e.resultado), $('#prueba-live'));
     $('#b-prueba-salir').textContent = 'Volver';
     return;
   }
-  $('#prueba-ej').textContent = paso.titulo;
+  $('#prueba-ej').textContent = `${pasoPrueba + 1} de ${PASOS_PRUEBA.length} · ${paso.titulo}`;
+  pintarIlustracion($('#prueba-ilustracion'), paso.tipo, paso.direccion);
   $('#prueba-guia').textContent = paso.guia.replace('{m}', nombrePeluche());
   $('#prueba-live').innerHTML = paso.lecturas(0);
   boton.textContent = paso.accion;
   boton.disabled = false;
   boton.onclick = () => {
+    prepararAudio();
     boton.disabled = true;
     let muestra = 0;
     relojPrueba = setInterval(() => {
@@ -1600,7 +1998,9 @@ function mostrarPasoPrueba() {
       pintarLive(paso.lecturas(muestra / 10), $('#prueba-live'));
       if (muestra < 10) return;
       clearInterval(relojPrueba);
-      $('#prueba-guia').textContent = 'Meta alcanzada en la simulación.';
+      $('#prueba-guia').textContent = '¡Muy bien! Meta alcanzada en la simulación.';
+      sonidoExito();
+      celebrar();
       boton.textContent = pasoPrueba === PASOS_PRUEBA.length - 1 ? 'Ver resumen' : 'Siguiente ejercicio';
       boton.disabled = false;
       boton.onclick = () => { pasoPrueba += 1; mostrarPasoPrueba(); };
@@ -1636,6 +2036,12 @@ $('#b-terminar').onclick = () => {
   if ('speechSynthesis' in window) speechSynthesis.cancel();
   cancelarEsperas(new Error('usuario'));
 };
+for (const [id, clave] of [['#chk-voz', 'cb_voz'], ['#chk-sonido', 'cb_sonido']]) {
+  const guardado = localStorage.getItem(clave);
+  if (guardado !== null) $(id).checked = guardado === '1';
+  $(id).addEventListener('change', () => localStorage.setItem(clave, $(id).checked ? '1' : '0'));
+}
+ponerCara('normal');
 window.addEventListener('online', () => { reintentarPendientes().catch(error => aviso(traducirError(error.message), true)); });
 iniciarAppLocal();
 
