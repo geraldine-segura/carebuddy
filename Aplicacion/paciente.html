@@ -138,8 +138,8 @@
 
   <section id="s-sesion" tabindex="-1" hidden>
     <div class="sesion-cabecera">
-      <p class="paso-ejercicio" id="t-paso"></p>
-      <div class="puntos-ejercicios" id="puntos-ej" aria-hidden="true"></div>
+      <div class="sesion-nivel"><p class="paso-ejercicio" id="t-paso"></p><div class="puntos-ejercicios" id="puntos-ej" aria-hidden="true"></div></div>
+      <div class="marcador" id="marcador" aria-live="polite"><span class="marcador-estrella" aria-hidden="true">★</span><b id="puntos-sesion">0</b><small>pts</small><span class="combo" id="combo" hidden></span></div>
     </div>
     <h2 id="t-ej">Preparando…</h2>
     <div class="reps-fila">
@@ -149,7 +149,7 @@
     <div class="ilustracion" id="ilustracion" aria-hidden="true"></div>
     <div class="burbuja"><div class="burbuja-avatar" aria-hidden="true" id="avatar-sesion"></div><div class="texto" id="asist" aria-live="polite">…</div></div>
     <div id="live"></div>
-    <button class="sec" id="b-terminar">Terminar sesión</button>
+    <button class="sec" id="b-terminar">Terminar partida</button>
   </section>
 
   <section id="s-prueba" tabindex="-1" hidden>
@@ -234,6 +234,7 @@ function mostrar(id) {
   const conNav = id === 's-inicio' || id === 's-config' || id === 's-recordatorios'
     || (id === 's-primera' && !$('#b-cancelar-mascota').hidden);
   $('#nav-paciente').hidden = !conNav;
+  document.querySelector('main').classList.toggle('en-sesion', id === 's-sesion');
   document.querySelector('main').classList.toggle('con-nav', conNav);
   const activa = id === 's-config' || id === 's-primera' ? 'config' : id === 's-recordatorios' ? 'plan' : pestana;
   document.querySelectorAll('#nav-paciente button').forEach(b => {
@@ -493,6 +494,10 @@ function direccionTexto(valor) {
   return ({ '0':'cualquiera', '1':'izquierda', '2':'derecha', '3':'adelante', '4':'atrás' })[direccionClave(valor)];
 }
 
+function direccionConArticulo(valor) {
+  return ({ '0':'un lado', '1':'la izquierda', '2':'la derecha', '3':'adelante', '4':'atrás' })[direccionClave(valor)];
+}
+
 function direccionFlecha(valor) {
   return ({ '0':'↕', '1':'←', '2':'→', '3':'↑', '4':'↓' })[direccionClave(valor)];
 }
@@ -639,6 +644,34 @@ function celebrar(cantidad = 36) {
   }
   document.body.append(capa);
   setTimeout(() => capa.remove(), 2800);
+}
+
+// Marcador de la partida (solo visual, no se guarda): 100 por estrella, +50 al primer intento y bonus por combo.
+const marcador = { puntos: 0, combo: 0, mejorCombo: 0 };
+function reiniciarMarcador() {
+  Object.assign(marcador, { puntos: 0, combo: 0, mejorCombo: 0 });
+  $('#puntos-sesion').textContent = '0';
+  $('#combo').hidden = true;
+}
+function sumarPuntos(primerIntento) {
+  marcador.combo += 1;
+  marcador.mejorCombo = Math.max(marcador.mejorCombo, marcador.combo);
+  const ganados = 100 + (primerIntento ? 50 : 0) + (marcador.combo >= 2 ? (marcador.combo - 1) * 25 : 0);
+  marcador.puntos += ganados;
+  $('#puntos-sesion').textContent = String(marcador.puntos);
+  $('#combo').hidden = marcador.combo < 2;
+  $('#combo').textContent = `Combo x${marcador.combo}`;
+  const caja = $('#marcador');
+  caja.classList.remove('sube'); void caja.offsetWidth; caja.classList.add('sube');
+  const flotante = crearCelda('span', `+${ganados}`);
+  flotante.className = 'puntos-flotantes';
+  flotante.setAttribute('aria-hidden', 'true');
+  caja.append(flotante);
+  setTimeout(() => flotante.remove(), 1400);
+}
+function cortarCombo() {
+  marcador.combo = 0;
+  $('#combo').hidden = true;
 }
 
 function festejarRepeticion() {
@@ -1093,74 +1126,72 @@ $('#b-volver').onclick = async () => {
 const MAX_INTENTOS = 2;
 const FRASES = {
   saludo: [
-    '¡Hola, {p}! {m} ya te estaba esperando. Hoy vamos con calma, ¿te parece?',
-    'Qué bueno verte, {p}. {m} está listo para acompañarte un ratito.',
-    '¡Hola de nuevo, {p}! Vamos a hacer unos ejercicios juntos, sin apuro.',
-    '{p}, qué gusto. {m} tiene ganas de trabajar contigo hoy.',
-    'Hola, {p}. Acomódate bien, toma a {m} y empezamos cuando estés listo.',
+    '¡Hola, {p}! {m} está listo para jugar. ¿Empezamos la partida?',
+    '¡Qué bueno verte, {p}! Hoy {m} trae nuevos retos para ti.',
+    '¡{p}, llegó la hora del juego! Gana estrellas con {m}.',
+    '¡Hola de nuevo, {p}! Cada reto que superes te da puntos. ¡Vamos!',
   ],
   instr1: [
-    'Toma a {m} por los costados y apriétalo con la mano derecha, como si apretaras una pelota. La otra mano solo lo sostiene.',
-    'Vamos con la mano derecha: aprieta el costado de {m} y aguanta un momentito.',
-    'Ahora la derecha. Aprieta suave pero firme, como cuando exprimes una esponja, y mantén.',
+    'Reto de la mano derecha: aprieta a {m} y aguanta hasta llenar la barra.',
+    'Misión: dale un apretón firme a {m} con la mano derecha y no lo sueltes hasta la meta.',
+    'Mano derecha lista. Aprieta como si exprimieras una esponja y gana tu estrella.',
   ],
   instr2: [
-    'Ahora con la mano izquierda: aprieta el costado de {m} como una pelota y sostén un momento.',
-    'Le toca a la izquierda. La derecha solo lo sujeta, y con la izquierda aprietas y aguantas.',
-    'Vamos con la izquierda. Aprieta firme y quédate así unos segundos.',
+    'Reto de la mano izquierda: aprieta a {m} y aguanta hasta llenar la barra.',
+    'Misión: dale un apretón firme a {m} con la mano izquierda y no lo sueltes hasta la meta.',
+    'Mano izquierda lista. Aprieta fuerte y gana tu estrella.',
   ],
   instr3: [
-    'Ahora con las dos manos a la vez: aprieta a {m} como si le dieras un abrazo fuerte, y mantén.',
-    'Toma a {m} con ambas manos y apriétalo parejito por los dos lados. Aguanta un poquito.',
-    'Las dos manos juntas: un apretón firme a {m} y lo sostienes.',
+    'Reto doble: aprieta a {m} con las dos manos a la vez y llena las dos barras.',
+    'Misión doble: un apretón parejo con ambas manos y lo mantienes hasta la meta.',
+    'Las dos manos al ataque: aprieta a {m} por los dos lados y aguanta.',
   ],
   instr4: [
-    'Ahora inclina a {m} hacia un lado, despacito, y déjalo así un momento.',
-    'Vamos a inclinarlo: llévalo hacia adelante o a un costado y sostén la posición un ratito.',
-    'Inclina a {m} con cuidado, como si se asomara a mirar algo, y quédate así.',
+    'Misión equilibrio: inclina a {m} con cuidado y mantén la posición hasta la meta.',
+    'Reto de inclinación: lleva a {m} hacia el lado de la flecha y quédate ahí.',
+    'Inclina a {m} despacito, como si se asomara a mirar algo, y gana tu estrella.',
   ],
   instr5: [
-    'Ahora levanta a {m} y muévelo un poquito, como si lo pasearas.',
-    'Alza a {m} y dale un paseíto en el aire, con movimientos suaves.',
-    'Levántalo y muévelo de un lado a otro, sin prisa.',
+    'Misión vuelo: levanta a {m} y dale un paseo suave por el aire.',
+    'Reto de movimiento: alza a {m} y muévelo de un lado a otro sin prisa.',
   ],
   instr6: [
-    'Aprieta a {m} con las dos manos por los costados. Sin soltarlo, inclínalo hacia donde te indique {m}.',
-    'Sujeta a {m} apretando firme con ambas manos y acompáñalo con una inclinación suave.',
+    'Reto combo: aprieta a {m} con las dos manos y, sin soltarlo, inclínalo hacia donde indique la flecha.',
+    'Combo de fuerza y equilibrio: aprieta con ambas manos e inclina a {m} con cuidado.',
   ],
   instr7: [
-    'Aprieta a {m} con las dos manos por los costados y muévelo suavemente.',
-    'Sin dejar de apretar con ambas manos, mueve a {m} con cuidado.',
+    'Reto combo: aprieta a {m} con las dos manos y muévelo suavemente, como si volara.',
+    'Combo de fuerza y movimiento: sin dejar de apretar, dale un paseo a {m}.',
   ],
-  otraRep: [ 'Una vez más, igual que antes.', 'Vamos con la siguiente.', 'Otra más, tú puedes.', 'Repetimos una vez más.' ],
-  ahora:   [ '¡Ahora!', 'Cuando quieras.', 'Dale, ahora.', 'Ahí vamos.' ],
+  otraRep: [ '¡Otra ronda! Igual que antes.', '¡Siguiente ronda! Vamos por otra estrella.', 'Una ronda más para sumar puntos.', '¡Ronda nueva! Tú puedes.' ],
+  ahora:   [ '¡Ya!', '¡A jugar!', '¡Ahora!', '¡Vamos!' ],
   exito: [
-    '¡Muy bien! Eso estuvo excelente.', '¡Eso, {p}! A {m} le encantó.', 'Perfecto, se notó la fuerza.',
-    '¡Qué bien lo hiciste!', 'Así mismo. Sigue así.', '¡Bravo! Lo lograste.',
+    '¡Estrella ganada!', '¡Excelente, {p}! Sumaste puntos.', '¡Lo lograste! A {m} le encantó.',
+    '¡Increíble jugada!', '¡Meta superada! Sigue así.', '¡Bravo, {p}! Una estrella más.',
   ],
   mejora: [
-    'Además, hoy lo hiciste con más fuerza que la última vez. ¡Se nota el avance!',
-    'Y fíjate: hoy superaste tu marca anterior.',
+    '¡Y además, nuevo récord! Hoy apretaste más fuerte que la última vez.',
+    '¡Superaste tu marca anterior! Nuevo récord personal.',
   ],
   reintento: [
-    'Estuvo cerca. Respira y probamos otra vez, con calma.',
-    'Casi, casi. ¿Lo intentamos una vez más?',
-    'No te preocupes, intentemos de nuevo tranquilamente.',
+    '¡Uy, casi! Tienes otra oportunidad. Respira y vuelve a intentarlo.',
+    '¡Estuvo cerca! Vamos con la revancha.',
+    'No pasa nada, ¡segundo intento! Con calma.',
   ],
   soltar: [
-    'Está bien, por hoy lo dejamos ahí. Lo importante es que lo intentaste.',
-    'No salió esta vez y no pasa nada. Pasemos al siguiente.',
-    'Ese lo dejamos para otro día, sin presión. Seguimos.',
+    'Este reto lo guardamos para la próxima partida. ¡Seguimos jugando!',
+    'No salió esta vez, pero ganaste práctica. ¡Siguiente reto!',
+    'Lo intentaste y eso cuenta. ¡Vamos al siguiente nivel!',
   ],
-  transicion: [ 'Muy bien, cambiamos de ejercicio.', 'Ahora vamos con otro.', 'Pasemos al siguiente ejercicio.' ],
+  transicion: [ '¡Nivel completado! Vamos al siguiente.', '¡Pasaste de nivel! Nuevo reto en camino.', '¡Muy bien! Desbloqueaste el siguiente nivel.' ],
   despedida: [
-    '¡Terminamos por hoy, {p}! Lo hiciste muy bien. {m} te espera para la próxima.',
-    'Listo, {p}. Gracias por hacer tus ejercicios hoy; {m} está muy contento.',
-    '¡Sesión completa! Descansa, {p}. Nos vemos pronto con {m}.',
+    '¡Partida terminada, {p}! Lo hiciste genial. {m} te espera para la próxima.',
+    '¡Juego completo! Gracias por jugar con {m}, {p}.',
+    '¡Fin de la partida! Descansa, {p}. Mañana {m} tendrá más retos.',
   ],
-  yaHoy:   [ 'Hoy ya hiciste tu sesión, {p}. Descansa y nos vemos en la próxima.' ],
-  semana:  [ 'Ya completaste todas tus sesiones de esta semana, {p}. ¡Excelente trabajo!' ],
-  bateria: [ 'Parece que {m} tiene poca batería. Ponlo a cargar y lo intentamos después.' ],
+  yaHoy:   [ 'Hoy ya jugaste tu partida, {p}. Descansa y nos vemos en la próxima.' ],
+  semana:  [ 'Ya completaste todas tus partidas de esta semana, {p}. ¡Excelente trabajo!' ],
+  bateria: [ 'Parece que {m} tiene poca batería. Ponlo a cargar y jugamos después.' ],
   perdida: [ 'Se perdió la conexión con {m}. Revisa que esté encendido y vuelve a conectarlo.' ],
 };
 const ultimaFrase = {};
@@ -1281,19 +1312,19 @@ function alRecibir(linea) {
     if (ejActual && tipo === Number(ejActual.tipo)) {
       direccionObjetivo = direccionClave(p[3]);
       if (tipo === 4 || tipo === 6) {
-        $('#asist').textContent = `Prepárate para inclinar hacia ${direccionTexto(direccionObjetivo)}.`;
+        $('#asist').textContent = `¡Prepárate! Vas a inclinarlo hacia ${direccionConArticulo(direccionObjetivo)}.`;
         pintarIlustracion($('#ilustracion'), tipo, direccionObjetivo);
       }
     }
   }
   if (p[0] === 'GUIA' && p[1] === 'DIRECCION') {
     direccionObjetivo = direccionClave(p[3]);
-    $('#asist').textContent = `Inclina hacia ${direccionTexto(direccionObjetivo)}.`;
+    $('#asist').textContent = `¡Inclínalo hacia ${direccionConArticulo(direccionObjetivo)}!`;
     if (ejActual) pintarIlustracion($('#ilustracion'), ejActual.tipo, direccionObjetivo);
     if (liveActual) mostrarLive(liveActual);
   }
   if (p[0] === 'GUIA' && p[1] === 'SOLTO') {
-    $('#asist').textContent = 'No lo sueltes.';
+    $('#asist').textContent = '¡No lo sueltes! Sigue apretando.';
   }
   if (p[0] === 'LIVE') mostrarLive(p);
   if (p[0] === 'BAT' && handshakeReady && p[1] !== undefined) {
@@ -1459,7 +1490,7 @@ function barraInclinacionGrados(grados, metaGrados, objetivo) {
 
 function panelDireccion(dirActual, grados, metaGrados, detalle, crearBarra = null) {
   const objetivo = direccionObjetivo !== '0' ? direccionObjetivo : direccionClave(ejActual?.direccion);
-  const textoObjetivo = direccionTexto(objetivo);
+  const textoObjetivo = direccionConArticulo(objetivo);
   const textoActual = direccionTexto(dirActual);
   const barraAngulo = crearBarra
     ? crearBarra(textoObjetivo)
@@ -1531,7 +1562,7 @@ function mostrarLive(p) {
     const mantener = Number(e.mantener) > 0 ? Number(e.mantener) : 2000;
     pintarLive(indicadorAbrazo(fL, fR, e) +
       barra('Movimiento', mov, metaMovimiento, 'g') +
-      barra('Tiempo abrazado y en movimiento', activo / 1000, mantener / 1000, 's'));
+      barra('Tiempo apretando y moviendo', activo / 1000, mantener / 1000, 's'));
   }
 }
 
@@ -1627,7 +1658,8 @@ async function sesion() {
   mostrar('s-sesion');
   $('#t-ej').textContent = 'Preparando…';
   $('#t-rep').textContent = '';
-  $('#t-paso').textContent = `${ejercicios.length} ${ejercicios.length === 1 ? 'ejercicio' : 'ejercicios'} para hoy`;
+  $('#t-paso').textContent = `${ejercicios.length} ${ejercicios.length === 1 ? 'nivel' : 'niveles'} para hoy`;
+  reiniciarMarcador();
   pintarPuntos(ejercicios.length, -1);
   pintarEstrellasRep([]);
   $('#ilustracion').replaceChildren();
@@ -1658,12 +1690,12 @@ async function sesion() {
       direccionObjetivo = String(e.direccion);
       liveActual = null;
       $('#t-ej').textContent = nombreEjercicio(e.tipo);
-      $('#t-paso').textContent = `Ejercicio ${i + 1} de ${ejercicios.length}`;
+      $('#t-paso').textContent = `Nivel ${i + 1} de ${ejercicios.length}`;
       pintarPuntos(ejercicios.length, i);
       pintarIlustracion($('#ilustracion'), e.tipo, e.direccion);
       const estadosRep = Array(e.reps).fill(null);
       for (let rep = 1; rep <= e.reps; rep++) {
-        $('#t-rep').textContent = `Repetición ${rep} de ${e.reps}`;
+        $('#t-rep').textContent = `Ronda ${rep} de ${e.reps}`;
         estadosRep[rep - 1] = 'actual';
         pintarEstrellasRep(estadosRep);
         let intentos = 0, hecho = false, ultimo = null;
@@ -1696,6 +1728,7 @@ async function sesion() {
           if (hecho) {
             estadosRep[rep - 1] = true;
             pintarEstrellasRep(estadosRep);
+            sumarPuntos(intentos === 1);
             festejarRepeticion();
             let texto = frase('exito');
             if ([1,2,3,6,7].includes(Number(e.tipo))) {
@@ -1712,6 +1745,7 @@ async function sesion() {
         }
         resultados.push(registro(e, rep, hecho, intentos, ultimo));
         if (!hecho) {
+          cortarCombo();
           for (let r = rep - 1; r < e.reps; r++) estadosRep[r] = false;
           pintarEstrellasRep(estadosRep);
           await decir(frase('soltar'));
@@ -1728,7 +1762,7 @@ async function sesion() {
     }
 
     pintarPuntos(ejercicios.length, ejercicios.length);
-    $('#t-paso').textContent = '¡Terminaste todos los ejercicios!';
+    $('#t-paso').textContent = '¡Todos los niveles completados!';
     const pFin = esperar(p => p[0] === 'SESION' && p[1] === 'FIN', 6000);
     await enviar('END');
     await pFin.catch(() => {});
@@ -1765,10 +1799,10 @@ function mostrarResumen(resultados, contenedor = $('#resumen'), opciones = {}) {
   const total = resultados.length;
   const logrados = resultados.filter(r => r.completado).length;
   const proporcion = total ? logrados / total : 0;
-  const titulo = proporcion === 1 ? '¡Sesión perfecta!'
-    : proporcion >= 0.7 ? '¡Muy buen trabajo!'
-      : proporcion >= 0.4 ? '¡Bien hecho!'
-        : '¡Gracias por intentarlo!';
+  const titulo = proporcion === 1 ? '¡Partida perfecta!'
+    : proporcion >= 0.7 ? '¡Gran partida!'
+      : proporcion >= 0.4 ? '¡Bien jugado!'
+        : '¡Gracias por jugar!';
   const mensaje = proporcion === 1 ? `${nombrePeluche()} está feliz: lograste todos los ejercicios.`
     : proporcion >= 0.4 ? 'Cada sesión te ayuda a avanzar. ¡Sigue así!'
       : 'Lo importante es practicar. La próxima vez saldrá mejor.';
@@ -1784,6 +1818,11 @@ function mostrarResumen(resultados, contenedor = $('#resumen'), opciones = {}) {
   grande.className = 'resumen-grande';
   grande.append('Hoy lograste ', crearCelda('b', String(logrados)), ` de ${total}`);
   textos.append(grande, crearCelda('p', mensaje));
+  if (opciones.puntos) {
+    const marcador = crearCelda('p', `★ ${opciones.puntos} puntos${opciones.combo >= 3 ? ` · mejor combo x${opciones.combo}` : ''}`);
+    marcador.className = 'resumen-puntos';
+    textos.append(marcador);
+  }
   hero.append(cara, textos);
   contenedor.append(hero);
   contenedor.append(crearEstrellas(resultados.map(r => !!r.completado), 'estrellas estrellas-grandes'));
@@ -1984,7 +2023,7 @@ async function terminarSesion(resultados, inicio, completa, fueraHorario) {
     try { await cargarProgreso(); }
     catch (error) { aviso(`La sesión se guardó, pero no pude actualizar el progreso: ${traducirError(error.message)}`, true); }
   }
-  mostrarResumen(resultados, $('#resumen'), { medalla: medallaNueva(sesionesAntes, historialSesiones.length) });
+  mostrarResumen(resultados, $('#resumen'), { medalla: medallaNueva(sesionesAntes, historialSesiones.length), puntos: marcador.puntos, combo: marcador.mejorCombo });
   mostrar('s-fin');
   if (cmdChar) enviar('HOLA').catch(error => log('HOLA: ' + error.message));
 }
