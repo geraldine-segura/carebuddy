@@ -457,3 +457,25 @@ main.app-paciente { padding-bottom:96px; }
 .ajuste input[type=checkbox]:checked { background:var(--exito); }
 .ajuste input[type=checkbox]:checked::after { transform:translateX(26px); }
 #s-config #b-volver-config { margin-top:18px; }
+
+/* ===== Barra de navegación inferior en celular (2026-12-11) ===== */
+.nav-inferior { display:none; }
+#s-config #b-config-mascota { margin-top:14px; }
+@media (max-width:640px) {
+  .nav-inferior:not([hidden]) { position:fixed; z-index:45; left:0; right:0; bottom:0; display:grid; grid-template-columns:repeat(3,1fr); gap:4px; padding:6px 8px calc(6px + env(safe-area-inset-bottom)); border-top:1px solid var(--borde); background:var(--blanco); box-shadow:0 -4px 16px rgb(36 48 58 / 8%); }
+  .nav-inferior button { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; width:100%; min-height:60px; margin:0; padding:4px 2px; border:0; border-radius:14px; background:transparent; color:var(--texto-suave); font-size:.82rem; font-weight:650; }
+  .nav-inferior button:hover:not(:disabled) { background:transparent; }
+  .nav-inferior svg { width:30px; height:30px; padding:3px 12px; box-sizing:content-box; border-radius:999px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+  .nav-inferior button[aria-current="page"] { color:var(--principal); }
+  .nav-inferior button[aria-current="page"] svg { background:var(--fondo-panel); }
+  main.app-paciente.con-nav { padding-bottom:calc(110px + env(safe-area-inset-bottom)); }
+  main.app-paciente.con-nav ~ #nl-badge-frame,body:has(main.con-nav) #nl-badge-frame { bottom:calc(84px + env(safe-area-inset-bottom)) !important; }
+  .app-paciente .inicio-enlaces,.app-paciente #b-volver-config,.app-paciente #b-volver-recordatorios { display:none; }
+  .app-paciente main.con-nav .diagnostico,main.app-paciente.con-nav > .diagnostico { display:none; }
+  #s-inicio.tab-inicio .panel-plan { display:none; }
+  #s-inicio.tab-plan > :not(.inicio-grid),#s-inicio.tab-plan .inicio-grid > :not(.panel-plan) { display:none; }
+  #s-inicio.tab-plan .inicio-grid { margin-top:0; }
+  #s-inicio.tab-plan .panel-plan { border:0; padding:0; }
+}
+#s-config .boton-salir { margin-top:22px; color:#A4471F; border-color:#F0C9B5; }
+#s-config .boton-salir:hover:not(:disabled) { background:#FBEDE2; }

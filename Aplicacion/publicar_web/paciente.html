@@ -122,7 +122,9 @@
       <span><b>Sonidos de celebración</b><small>Una melodía corta cada vez que logras una repetición.</small></span>
       <input type="checkbox" id="chk-sonido" role="switch" checked>
     </label>
+    <button type="button" class="sec" id="b-config-mascota">Cambiar el nombre de mi peluche</button>
     <button type="button" class="sec" id="b-volver-config">Volver al inicio</button>
+    <button type="button" class="sec boton-salir" id="b-salir-config">Cerrar sesión</button>
   </section>
 
   <section id="s-recordatorios" tabindex="-1" hidden>
@@ -168,6 +170,12 @@
     <div id="resumen"></div>
     <button id="b-volver">Volver al inicio</button>
   </section>
+
+  <nav class="nav-inferior" id="nav-paciente" aria-label="Secciones" hidden>
+    <button type="button" data-pestana="inicio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/></svg><span>Inicio</span></button>
+    <button type="button" data-pestana="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4v-.5h6V4"/><path d="M8.5 10h7M8.5 14h7M8.5 18h4"/></svg><span>Mi plan</span></button>
+    <button type="button" data-pestana="config"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Configuración</span></button>
+  </nav>
 
   <details class="diagnostico">
     <summary>Diagnóstico de conexión</summary>
@@ -215,9 +223,25 @@ function traducirError(mensaje) {
   return 'Ocurrió un problema. Inténtalo de nuevo.';
 }
 
+// Pestañas de la barra inferior (solo se ve en celular): inicio, plan o config.
+let pestana = 'inicio';
 function mostrar(id) {
+  if (id === 's-inicio' && pestana === 'config') id = 's-config';
   document.querySelectorAll('main > section').forEach(s => { s.hidden = s.id !== id; });
-  $('#b-salir').hidden = MODO_DEMO || id === 's-acceso' || id === 's-prueba';
+  const inicio = $('#s-inicio');
+  inicio.classList.toggle('tab-inicio', pestana !== 'plan');
+  inicio.classList.toggle('tab-plan', pestana === 'plan');
+  const conNav = id === 's-inicio' || id === 's-config' || id === 's-recordatorios'
+    || (id === 's-primera' && !$('#b-cancelar-mascota').hidden);
+  $('#nav-paciente').hidden = !conNav;
+  document.querySelector('main').classList.toggle('con-nav', conNav);
+  const activa = id === 's-config' || id === 's-primera' ? 'config' : id === 's-recordatorios' ? 'plan' : pestana;
+  document.querySelectorAll('#nav-paciente button').forEach(b => {
+    if (b.dataset.pestana === activa) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+  // Cerrar sesión vive en Configuración; arriba solo queda donde todavía no hay Configuración.
+  $('#b-salir').hidden = MODO_DEMO || !(id === 's-vincular' || (id === 's-primera' && $('#b-cancelar-mascota').hidden));
+  $('#b-salir-config').hidden = MODO_DEMO;
   $('#demo-selector').hidden = !MODO_DEMO || id === 's-acceso';
   $('#' + id).focus();
 }
@@ -850,6 +874,7 @@ async function cargarProgreso() {
 }
 
 async function cargarAplicacion() {
+  pestana = 'inicio';
   const sesion = await sb.auth.getSession();
   if (sesion.error) {
     if (MODO_DEMO) throw sesion.error;
@@ -971,9 +996,21 @@ $('#b-guardar-mascota').onclick = async () => {
 $('#b-config').onclick = e => {
   e.preventDefault();
   aviso('');
+  pestana = 'config';
   mostrar('s-config');
 };
-$('#b-volver-config').onclick = () => { renderHome(); mostrar('s-inicio'); };
+$('#b-volver-config').onclick = () => { pestana = 'inicio'; renderHome(); mostrar('s-inicio'); };
+$('#b-config-mascota').onclick = e => $('#b-cambiar-mascota').onclick(e);
+$('#b-salir-config').onclick = () => $('#b-salir').onclick();
+document.querySelectorAll('#nav-paciente button').forEach(boton => {
+  boton.onclick = () => {
+    pestana = boton.dataset.pestana;
+    aviso('');
+    if (pestana !== 'config') renderHome();
+    mostrar(pestana === 'config' ? 's-config' : 's-inicio');
+    window.scrollTo({ top: 0 });
+  };
+});
 $('#chk-sonido').addEventListener('change', () => {
   if ($('#chk-sonido').checked) { prepararAudio(); sonidoExito(); }
 });
