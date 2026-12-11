@@ -87,7 +87,7 @@
   <section id="s-inicio" tabindex="-1" hidden>
     <h1 id="saludo-home">Hola</h1>
     <p id="etiqueta-modo-prueba" class="pequeno" hidden>Modo prueba: sesiones ilimitadas</p>
-    <p><a href="#" id="b-cambiar-mascota">Cambiar el nombre de mi peluche</a></p>
+    <p class="inicio-enlaces"><a href="#" id="b-cambiar-mascota">Cambiar el nombre de mi peluche</a><a href="#" id="b-config">⚙️ Configuración</a></p>
     <div class="inicio-grid">
       <div class="panel panel-sesion">
         <h2>Mi sesión</h2>
@@ -97,8 +97,6 @@
         </div>
         <button id="b-conectar">Conectar con tu peluche</button>
         <button id="b-iniciar" disabled hidden>Iniciar mi sesión</button>
-        <label class="fila"><input type="checkbox" id="chk-voz" checked> Leer las instrucciones en voz alta</label>
-        <label class="fila"><input type="checkbox" id="chk-sonido" checked> Sonidos de celebración</label>
       </div>
       <div class="panel">
         <h2>Mi semana</h2>
@@ -112,6 +110,19 @@
         <button class="sec" id="b-recordatorios">Mis recordatorios</button>
       </div>
     </div>
+  </section>
+
+  <section id="s-config" tabindex="-1" hidden>
+    <h2>Configuración</h2>
+    <label class="ajuste" for="chk-voz">
+      <span><b>Leer las instrucciones en voz alta</b><small>El koala te dice en voz alta qué hacer en cada ejercicio.</small></span>
+      <input type="checkbox" id="chk-voz" role="switch" checked>
+    </label>
+    <label class="ajuste" for="chk-sonido">
+      <span><b>Sonidos de celebración</b><small>Una melodía corta cada vez que logras una repetición.</small></span>
+      <input type="checkbox" id="chk-sonido" role="switch" checked>
+    </label>
+    <button type="button" class="sec" id="b-volver-config">Volver al inicio</button>
   </section>
 
   <section id="s-recordatorios" tabindex="-1" hidden>
@@ -956,6 +967,16 @@ $('#b-guardar-mascota').onclick = async () => {
   miPaciente.mascota_elegida = true;
   await cargarPaciente();
 };
+
+$('#b-config').onclick = e => {
+  e.preventDefault();
+  aviso('');
+  mostrar('s-config');
+};
+$('#b-volver-config').onclick = () => { renderHome(); mostrar('s-inicio'); };
+$('#chk-sonido').addEventListener('change', () => {
+  if ($('#chk-sonido').checked) { prepararAudio(); sonidoExito(); }
+});
 
 $('#b-cambiar-mascota').onclick = e => {
   e.preventDefault();
